@@ -34,7 +34,12 @@ available for glibc.
   doesn't already run it).
 - Start command: `npm run start` (`next start`) if not using the
   standalone Docker output, or `node .next/standalone/server.js` if it is.
-- Run `npx prisma migrate deploy` against production as a release step,
+- `npm run start:prod` applies pending migrations, then starts the server.
+  Only `DATABASE_URL` is strictly required: it derives `AUTH_TOKEN_SECRET`
+  from it and works out the public URL on Replit, Railway and Render. Set
+  either one explicitly to override.
+  Good for single-instance hosts (Replit, Railway, Render).
+- With several instances, run `npx prisma migrate deploy` as a release step,
   not as part of the build (migrations should run once, not per-instance).
 - Set every variable from `.env.production.example` in the platform's
   secrets/environment UI.
@@ -67,6 +72,15 @@ list of optional providers and what each unlocks.
   ```
   A non-zero exit means the live database and `schema.prisma` disagree -
   investigate before proceeding.
+
+- The migration history was squashed into one `0001_init` baseline because
+  the earlier set failed on an empty database (duplicate types), so it had
+  never produced a working one.
+
+## Locked-out users
+
+If outgoing email (`RESEND_API_KEY`, `EMAIL_FROM`) is not set up, run
+`npm run user:reset-link -- name@example.com` for a one-hour reset link.
 
 ## CI/CD
 

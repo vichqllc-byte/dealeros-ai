@@ -1,1 +1,0 @@
--- No-op migration: ActivityLog is now created in 0001_init.

@@ -55,20 +55,20 @@ describeForRouteTests('team management routes', () => {
   it('changes a member role', async () => {
     const buyerMembership = await testDb.membership.findFirstOrThrow({ where: { userId: 'user-buyer' } });
     const { PATCH } = await import('../../app/api/team/members/[id]/route');
-    const res = await PATCH(jsonRequest('PATCH', { role: 'DEALER_OWNER' }), { params: { id: buyerMembership.id } });
+    const res = await PATCH(jsonRequest('PATCH', { role: 'DEALER_OWNER' }), { params: Promise.resolve({ id: buyerMembership.id }) });
     expect(res.status).toBe(200);
     expect((await jsonBody(res)).data.member.role).toBe('DEALER_OWNER');
   });
 
   it('refuses to demote the last remaining owner', async () => {
     const { PATCH } = await import('../../app/api/team/members/[id]/route');
-    const res = await PATCH(jsonRequest('PATCH', { role: 'DEALER_BUYER' }), { params: { id: ownerMembershipId } });
+    const res = await PATCH(jsonRequest('PATCH', { role: 'DEALER_BUYER' }), { params: Promise.resolve({ id: ownerMembershipId }) });
     expect(res.status).toBe(409);
   });
 
   it('refuses to remove the last remaining owner', async () => {
     const { DELETE } = await import('../../app/api/team/members/[id]/route');
-    const res = await DELETE(jsonRequest('DELETE'), { params: { id: ownerMembershipId } });
+    const res = await DELETE(jsonRequest('DELETE'), { params: Promise.resolve({ id: ownerMembershipId }) });
     expect(res.status).toBe(409);
   });
 
@@ -85,7 +85,7 @@ describeForRouteTests('team management routes', () => {
     });
 
     const { DELETE } = await import('../../app/api/team/members/[id]/route');
-    const res = await DELETE(jsonRequest('DELETE'), { params: { id: buyerMembership.id } });
+    const res = await DELETE(jsonRequest('DELETE'), { params: Promise.resolve({ id: buyerMembership.id }) });
     expect(res.status).toBe(200);
 
     const remaining = await testDb.membership.findUnique({ where: { id: buyerMembership.id } });
@@ -119,7 +119,7 @@ describeForRouteTests('team management routes', () => {
     const created = await jsonBody(await POST(jsonRequest('POST', { email: 'new-hire@example.com', role: 'DEALER_BUYER' })));
 
     const { DELETE } = await import('../../app/api/team/invitations/[id]/route');
-    const res = await DELETE(jsonRequest('DELETE'), { params: { id: created.data.invitation.id } });
+    const res = await DELETE(jsonRequest('DELETE'), { params: Promise.resolve({ id: created.data.invitation.id }) });
     expect(res.status).toBe(200);
 
     const invitation = await testDb.invitation.findUnique({ where: { id: created.data.invitation.id } });
@@ -176,7 +176,7 @@ describeForRouteTests('team management routes', () => {
     const created = await jsonBody(await POST(jsonRequest('POST', { name: 'CI integration', role: 'DEALER_BUYER' })));
 
     const { DELETE } = await import('../../app/api/team/api-keys/[id]/route');
-    const res = await DELETE(jsonRequest('DELETE'), { params: { id: created.data.apiKey.id } });
+    const res = await DELETE(jsonRequest('DELETE'), { params: Promise.resolve({ id: created.data.apiKey.id }) });
     expect(res.status).toBe(200);
 
     const stored = await testDb.apiKey.findUnique({ where: { id: created.data.apiKey.id } });

@@ -11,6 +11,8 @@ const vehicleSchemaBase = z.object({
   model: z.string().optional(),
   trim: z.string().optional(),
   mileage: z.number().int().nonnegative().optional(),
+  acquisitionCost: z.number().nonnegative().optional(),
+  acquisitionSource: z.string().trim().max(100).optional(),
   workflowState: z.enum(['NEW', 'CONTACTED', 'QUALIFIED', 'OFFERED', 'PURCHASED', 'SOLD', 'PASSED']).optional()
 });
 

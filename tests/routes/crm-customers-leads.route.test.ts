@@ -69,7 +69,7 @@ describeForRouteTests('CRM customers and leads', () => {
     const customerA = await testDb.customer.create({ data: { organizationId: 'org-a', firstName: 'A', lastName: 'Org' } });
     useSession(authMocks.outsider);
     const { PATCH } = await import('../../app/api/crm/customers/[id]/route');
-    const res = await PATCH(jsonRequest('PATCH', { firstName: 'Hacked' }), { params: { id: customerA.id } });
+    const res = await PATCH(jsonRequest('PATCH', { firstName: 'Hacked' }), { params: Promise.resolve({ id: customerA.id }) });
     expect(res.status).toBe(404);
 
     const untouched = await testDb.customer.findUnique({ where: { id: customerA.id } });
@@ -97,7 +97,7 @@ describeForRouteTests('CRM customers and leads', () => {
     const createdBody = await jsonBody(created);
 
     const { PATCH } = await import('../../app/api/crm/leads/[id]/route');
-    const updated = await PATCH(jsonRequest('PATCH', { status: 'QUALIFIED' }), { params: { id: createdBody.data.id } });
+    const updated = await PATCH(jsonRequest('PATCH', { status: 'QUALIFIED' }), { params: Promise.resolve({ id: createdBody.data.id }) });
     const updatedBody = await jsonBody(updated);
     expect(updatedBody.data.status).toBe('QUALIFIED');
 

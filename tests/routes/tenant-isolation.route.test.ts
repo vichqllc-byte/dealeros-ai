@@ -16,8 +16,8 @@ describeForRouteTests('tenant isolation', () => {
 
   let orgA: { id: string };
   let orgB: { id: string };
-  let vehicleA: { id: string; vin: string; make: string | null };
-  let vehicleB: { id: string; vin: string; make: string | null };
+  let vehicleA: { id: string; vin: string | null; make: string | null };
+  let vehicleB: { id: string; vin: string | null; make: string | null };
   let analysisA: { id: string };
   let analysisB: { id: string };
 

@@ -20,6 +20,7 @@ export async function createPriceRecordForOrg(organizationId: string, actorUserI
   await writeAuditLog({ organizationId, actorUserId, action: 'create', entityType: 'price_record', entityId: record.id, afterState: record });
   await writeActivityLog({ organizationId, actorUserId, entityType: 'price_record', entityId: record.id, type: 'pricing.set', summary: `Price set for ${vehicle.vin}: $${input.price.toLocaleString()}`, payload: record });
 
-  await transitionVehicleStage(organizationId, actorUserId, input.vehicleId, 'PUBLISHING');
+  // Re-pricing a car at any other stage records the price without moving it.
+  if (vehicle.inventoryStage === 'PRICING') await transitionVehicleStage(organizationId, actorUserId, input.vehicleId, 'PUBLISHING');
   return record;
 }

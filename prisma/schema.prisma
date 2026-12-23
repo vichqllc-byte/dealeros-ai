@@ -207,6 +207,14 @@ enum JobStatus {
 model Organization {
   id                String                  @id @default(cuid())
   name              String
+  phone             String?
+  address           String?
+  website           String?
+  // Buying rules applied to every deal check (see lib/acquisition/deal-math.ts)
+  targetRoiPercent     Int                  @default(50)
+  maxPurchasePrice     Decimal?             @db.Decimal(12, 2)
+  defaultTransportCost Decimal              @default(0) @db.Decimal(12, 2)
+  defaultAuctionFees   Decimal              @default(0) @db.Decimal(12, 2)
   createdAt         DateTime                @default(now())
   updatedAt         DateTime                @updatedAt
   memberships       Membership[]

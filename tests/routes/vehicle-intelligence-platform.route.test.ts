@@ -108,7 +108,7 @@ describeForRouteTests('vehicle intelligence platform (history + PDF report)', ()
     it('GET /api/vehicles/[id]/history returns the history report for the authenticated org', async () => {
       useSession(authMocks.dealer);
       const { GET } = await import('../../app/api/vehicles/[id]/history/route');
-      const res = await GET(jsonRequest('GET'), { params: { id: vehicleA.id } });
+      const res = await GET(jsonRequest('GET'), { params: Promise.resolve({ id: vehicleA.id }) });
       const body = await jsonBody(res);
 
       expect(res.status).toBe(200);
@@ -118,7 +118,7 @@ describeForRouteTests('vehicle intelligence platform (history + PDF report)', ()
     it('GET /api/vehicles/[id]/history rejects unauthenticated requests', async () => {
       useSession(null);
       const { GET } = await import('../../app/api/vehicles/[id]/history/route');
-      const res = await GET(jsonRequest('GET'), { params: { id: vehicleA.id } });
+      const res = await GET(jsonRequest('GET'), { params: Promise.resolve({ id: vehicleA.id }) });
       expect(res.status).toBe(401);
     });
   });

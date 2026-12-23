@@ -5,7 +5,8 @@ import { API_KEY_PREFIX } from '@/lib/security/api-key-format';
 import { verifySignedTokenIntegrity } from '@/lib/security/tokens';
 
 const protectedPrefixes = [
-  '/dealer', '/vendor', '/admin',
+  '/dealer', '/vendor', '/admin', '/analytics',
+  '/api/customers', '/api/deals', '/api/listings', '/api/notifications', '/api/opportunities', '/api/organization', '/api/roles',
   '/api/vehicles', '/api/vin-analyses', '/api/crm', '/api/inventory', '/api/sales', '/api/copilot', '/api/analytics',
   '/api/billing', '/api/team', '/api/account', '/api/superadmin'
 ];
@@ -25,7 +26,7 @@ function authErrorResponse(message: string, status = 401) {
  */
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  if (pathname === '/' || publicPaths.some((prefix) => pathname.startsWith(prefix))) {
+  if (publicPaths.includes(pathname)) {
     return NextResponse.next();
   }
 
@@ -58,7 +59,9 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/dealer/:path*', '/vendor/:path*', '/admin/:path*',
+    '/dealer/:path*', '/vendor/:path*', '/admin/:path*', '/analytics/:path*',
+    '/api/customers/:path*', '/api/deals/:path*', '/api/listings/:path*', '/api/notifications/:path*',
+    '/api/opportunities/:path*', '/api/organization/:path*', '/api/roles/:path*',
     '/api/vehicles/:path*', '/api/vin-analyses/:path*', '/api/crm/:path*',
     '/api/inventory/:path*', '/api/sales/:path*', '/api/copilot/:path*', '/api/analytics/:path*',
     '/api/billing/:path*', '/api/team/:path*', '/api/account/:path*', '/api/superadmin/:path*'

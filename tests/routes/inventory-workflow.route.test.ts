@@ -43,20 +43,20 @@ describeForRouteTests('inventory workflows', () => {
 
   it('rejects skipping a stage', async () => {
     const { POST } = await import('../../app/api/vehicles/[id]/stage/route');
-    const res = await POST(jsonRequest('POST', { toStage: 'RECONDITIONING' }), { params: { id: vehicleA.id } });
+    const res = await POST(jsonRequest('POST', { toStage: 'RECONDITIONING' }), { params: Promise.resolve({ id: vehicleA.id }) });
     expect(res.status).toBe(422);
   });
 
   it('always allows transitioning directly to Sold (a completed sale is an overriding business event)', async () => {
     const { POST } = await import('../../app/api/vehicles/[id]/stage/route');
-    const res = await POST(jsonRequest('POST', { toStage: 'SOLD' }), { params: { id: vehicleA.id } });
+    const res = await POST(jsonRequest('POST', { toStage: 'SOLD' }), { params: Promise.resolve({ id: vehicleA.id }) });
     expect(res.status).toBe(200);
   });
 
   it('advances through the full pipeline in order', async () => {
     const { POST } = await import('../../app/api/vehicles/[id]/stage/route');
     for (const stage of ['PURCHASE', 'INSPECTION']) {
-      const res = await POST(jsonRequest('POST', { toStage: stage }), { params: { id: vehicleA.id } });
+      const res = await POST(jsonRequest('POST', { toStage: stage }), { params: Promise.resolve({ id: vehicleA.id }) });
       expect(res.status).toBe(200);
     }
     const final = await testDb.vehicle.findUnique({ where: { id: vehicleA.id } });
@@ -95,7 +95,7 @@ describeForRouteTests('inventory workflows', () => {
     const createdBody = await jsonBody(created);
 
     const { PATCH } = await import('../../app/api/inventory/listings/[id]/route');
-    const published = await PATCH(jsonRequest('PATCH', { status: 'PUBLISHED' }), { params: { id: createdBody.data.id } });
+    const published = await PATCH(jsonRequest('PATCH', { status: 'PUBLISHED' }), { params: Promise.resolve({ id: createdBody.data.id }) });
     const publishedBody = await jsonBody(published);
     expect(publishedBody.data.publishedAt).not.toBeNull();
   });

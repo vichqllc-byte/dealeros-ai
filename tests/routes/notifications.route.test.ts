@@ -45,7 +45,7 @@ describeForRouteTests('notification routes', () => {
   it('marks a single notification as read', async () => {
     const notification = await testDb.notification.create({ data: { organizationId: 'org-a', userId: 'user-dealer', title: 'Hi', body: 'there' } });
     const { POST } = await import('../../app/api/account/notifications/[id]/read/route');
-    const res = await POST(jsonRequest('POST'), { params: { id: notification.id } });
+    const res = await POST(jsonRequest('POST'), { params: Promise.resolve({ id: notification.id }) });
     expect(res.status).toBe(200);
     expect((await jsonBody(res)).data.notification.readAt).toBeTruthy();
   });
@@ -77,7 +77,7 @@ describeForRouteTests('notification routes', () => {
     const notification = await testDb.notification.create({ data: { organizationId: 'org-a', userId: 'user-dealer', title: 'Hi', body: 'there' } });
     const { POST } = await import('../../app/api/account/notifications/[id]/read/route');
     const req = new Request('http://localhost/test', { method: 'POST' });
-    const res = await POST(req, { params: { id: notification.id } });
+    const res = await POST(req, { params: Promise.resolve({ id: notification.id }) });
     expect(res.status).toBe(403);
   });
 

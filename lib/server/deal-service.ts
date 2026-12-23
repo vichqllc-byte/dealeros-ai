@@ -43,11 +43,11 @@ export async function createDealForOrg(organizationId: string, actorUserId: stri
   });
 
   await writeAuditLog({ organizationId, actorUserId, action: 'create', entityType: 'deal', entityId: deal.id, afterState: deal });
-  await writeActivityLog({ organizationId, actorUserId, entityType: 'deal', entityId: deal.id, type: 'deal.created', summary: `Deal ${deal.id} created for ${deal.customer.firstName} ${deal.customer.lastName}`, payload: deal });
+  await writeActivityLog({ organizationId, actorUserId, entityType: 'deal', entityId: deal.id, type: 'deal.created', summary: `Deal started for ${deal.customer.firstName} ${deal.customer.lastName}`, payload: deal });
   await createNotificationForOrg(organizationId, actorUserId, {
     channel: 'IN_APP',
     title: 'New deal created',
-    message: `Deal ${deal.id} was created for ${deal.customer.firstName} ${deal.customer.lastName}.`,
+    message: `A deal was started for ${deal.customer.firstName} ${deal.customer.lastName}.`,
     metadata: { dealId: deal.id, stage: deal.stage }
   });
 
@@ -74,7 +74,7 @@ export async function updateDealForOrg(organizationId: string, actorUserId: stri
   });
 
   await writeAuditLog({ organizationId, actorUserId, action: 'update', entityType: 'deal', entityId: id, beforeState: existing, afterState: deal });
-  await writeActivityLog({ organizationId, actorUserId, entityType: 'deal', entityId: id, type: 'deal.updated', summary: `Deal ${id} moved to ${deal.stage}`, payload: deal });
+  await writeActivityLog({ organizationId, actorUserId, entityType: 'deal', entityId: id, type: 'deal.updated', summary: `Deal with ${deal.customer.firstName} ${deal.customer.lastName} moved to ${deal.stage.toLowerCase()}`, payload: deal });
   if (existing.stage !== deal.stage) {
     await createNotificationForOrg(organizationId, actorUserId, {
       channel: 'IN_APP',
@@ -107,7 +107,7 @@ export async function autoAdvanceDealForOrg(organizationId: string, actorUserId:
     include: { customer: true, vehicle: true }
   });
 
-  await writeActivityLog({ organizationId, actorUserId, entityType: 'deal', entityId: id, type: 'deal.auto_advanced', summary: `Deal ${id} auto-advanced to ${nextStage}`, payload: updated });
+  await writeActivityLog({ organizationId, actorUserId, entityType: 'deal', entityId: id, type: 'deal.auto_advanced', summary: `Deal with ${updated.customer.firstName} ${updated.customer.lastName} moved to ${nextStage.toLowerCase()}`, payload: updated });
   await createNotificationForOrg(organizationId, actorUserId, {
     channel: 'IN_APP',
     title: 'Deal auto-advanced',

@@ -48,12 +48,14 @@ async function computeDealerAnalyticsForOrg(organizationId: string, turnWindowDa
 
   const saleVehicleIds = completedSales.map((s) => s.vehicleId);
   const relatedAnalyses = saleVehicleIds.length
-    ? await db.vinAnalysis.findMany({ where: { vehicleId: { in: saleVehicleIds } }, select: { vehicleId: true, repairEstimate: true, transportEstimate: true, feesEstimate: true, taxesEstimate: true } })
+    ? await db.vinAnalysis.findMany({ where: { vehicleId: { in: saleVehicleIds } }, orderBy: { createdAt: 'desc' }, select: { vehicleId: true, repairEstimate: true, transportEstimate: true, feesEstimate: true, taxesEstimate: true } })
     : [];
   const costsByVehicle = new Map<string, number>();
   for (const a of relatedAnalyses) {
+    // Newest first: a car checked several times only counts its latest costs.
+    if (costsByVehicle.has(a.vehicleId)) continue;
     const cost = toNumber(a.repairEstimate) + toNumber(a.transportEstimate) + toNumber(a.feesEstimate) + toNumber(a.taxesEstimate);
-    costsByVehicle.set(a.vehicleId, (costsByVehicle.get(a.vehicleId) ?? 0) + cost);
+    costsByVehicle.set(a.vehicleId, cost);
   }
   const totalReconAndFeesCost = completedSales.reduce((sum, sale) => sum + (costsByVehicle.get(sale.vehicleId) ?? 0), 0);
   const netProfit = grossProfit - totalReconAndFeesCost;

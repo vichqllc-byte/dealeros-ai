@@ -2,7 +2,7 @@ import { db } from '@/lib/db/client';
 import { AppError } from '@/lib/api/responses';
 
 export async function listSessionsForUser(userId: string, currentSessionId: string) {
-  const sessions = await db.session.findMany({ where: { userId, revokedAt: null }, orderBy: { lastUsedAt: 'desc' } });
+  const sessions = await db.session.findMany({ where: { userId, revokedAt: null, refreshExpiresAt: { gt: new Date() } }, orderBy: { lastUsedAt: 'desc' } });
   return sessions.map((session: (typeof sessions)[number]) => ({
     id: session.id,
     userAgent: session.userAgent,

@@ -7,7 +7,7 @@ export const transitionStageSchema = z.object({
 export const createInspectionReportSchema = z.object({
   vehicleId: z.string().min(1),
   overallCondition: z.enum(['EXCELLENT', 'GOOD', 'FAIR', 'POOR']),
-  findings: z.record(z.any())
+  findings: z.record(z.string(), z.any())
 });
 
 export const createPriceRecordSchema = z.object({

@@ -7,6 +7,7 @@
 FROM node:20-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json* ./
+COPY prisma ./prisma
 RUN npm ci
 
 FROM node:20-slim AS builder
@@ -18,7 +19,7 @@ COPY . .
 # parser requires the env vars it references to at least be *defined*.
 ENV DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder"
 ENV DIRECT_URL="${DATABASE_URL}"
-RUN npx prisma generate
+ENV NEXT_OUTPUT_STANDALONE=1
 RUN npm run build
 
 FROM node:20-slim AS runner

@@ -2,8 +2,8 @@ import { z } from 'zod';
 
 export const createVinAnalysisSchema = z.object({
   vehicleId: z.string().min(1),
-  decodedPayload: z.record(z.any()),
-  manualCorrections: z.record(z.any()).optional(),
+  decodedPayload: z.record(z.string(), z.any()),
+  manualCorrections: z.record(z.string(), z.any()).optional(),
   marketValue: z.number().optional(),
   wholesaleValue: z.number().optional(),
   retailValue: z.number().optional(),

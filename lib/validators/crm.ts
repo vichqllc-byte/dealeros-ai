@@ -57,7 +57,7 @@ export const sendEmailFromTemplateSchema = z.object({
   toEmail: z.string().email(),
   leadId: z.string().min(1).optional(),
   customerId: z.string().min(1).optional(),
-  variables: z.record(z.string()).optional()
+  variables: z.record(z.string(), z.string()).optional()
 });
 
 export const sendSmsSchema = z.object({

@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { toPdfText } from '@/lib/reporting/pdf-text';
 import type { FullIntelligenceReport } from '@/lib/vin-intelligence/full-intelligence-orchestrator';
 import type { VehicleHistoryReport } from '@/lib/vin-intelligence/providers/vehicle-history/types';
 
@@ -25,20 +26,20 @@ class PdfWriter {
   heading(text: string) {
     this.y -= 8;
     this.ensureSpace();
-    this.page.drawText(text, { x: MARGIN, y: this.y, size: 16, font: this.boldFont, color: rgb(0.1, 0.1, 0.4) });
+    this.page.drawText(toPdfText(text), { x: MARGIN, y: this.y, size: 16, font: this.boldFont, color: rgb(0.1, 0.1, 0.4) });
     this.y -= LINE_HEIGHT + 6;
   }
 
   subheading(text: string) {
     this.ensureSpace();
-    this.page.drawText(text, { x: MARGIN, y: this.y, size: 12, font: this.boldFont, color: rgb(0, 0, 0) });
+    this.page.drawText(toPdfText(text), { x: MARGIN, y: this.y, size: 12, font: this.boldFont, color: rgb(0, 0, 0) });
     this.y -= LINE_HEIGHT;
   }
 
   line(text: string) {
     this.ensureSpace();
     const truncated = text.length > 110 ? `${text.slice(0, 107)}...` : text;
-    this.page.drawText(truncated, { x: MARGIN, y: this.y, size: 10, font: this.font, color: rgb(0.15, 0.15, 0.15) });
+    this.page.drawText(toPdfText(truncated), { x: MARGIN, y: this.y, size: 10, font: this.font, color: rgb(0.15, 0.15, 0.15) });
     this.y -= LINE_HEIGHT;
   }
 

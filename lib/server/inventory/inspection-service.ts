@@ -20,6 +20,6 @@ export async function createInspectionReportForOrg(organizationId: string, actor
   await writeAuditLog({ organizationId, actorUserId, action: 'create', entityType: 'inspection_report', entityId: report.id, afterState: report });
   await writeActivityLog({ organizationId, actorUserId, entityType: 'inspection_report', entityId: report.id, type: 'inspection.completed', summary: `Inspection completed for ${vehicle.vin}: ${input.overallCondition}`, payload: report });
 
-  await transitionVehicleStage(organizationId, actorUserId, input.vehicleId, 'RECONDITIONING');
+  if (vehicle.inventoryStage === 'INSPECTION') await transitionVehicleStage(organizationId, actorUserId, input.vehicleId, 'RECONDITIONING');
   return report;
 }

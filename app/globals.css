@@ -1,7 +1,29 @@
+@import '@fontsource-variable/archivo/standard.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-body {
-  @apply bg-background text-foreground;
+@layer base {
+  body { @apply bg-page font-sans text-[15px] leading-normal text-ink antialiased; }
+  h1, h2, h3 { font-stretch: 108%; @apply font-bold tracking-tight; }
+  h1 { @apply text-[26px] leading-tight; }
+  h2 { @apply text-lg; }
+  :focus-visible { outline: 3px solid #e0ac2b; outline-offset: 2px; }
+}
+
+@layer components {
+  .panel { @apply rounded-lg border border-line bg-white p-5; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-gold { @apply bg-gold text-ink hover:bg-[#cf9b1c]; }
+  .btn-ink { @apply bg-ink text-white hover:bg-coal; }
+  .btn-line { @apply border border-line bg-white text-ink hover:bg-page; }
+  .btn-stop { @apply border border-line bg-white text-stop hover:bg-stop-wash; }
+  .field { @apply min-h-11 w-full rounded-md border border-[#c3c7cd] bg-white px-3 text-base text-ink placeholder:text-[#8b9099]; }
+  textarea.field { @apply py-2; }
+  .num { font-variant-numeric: tabular-nums; }
+  .link { @apply font-semibold text-gold-deep underline underline-offset-2 hover:text-ink; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
 }
