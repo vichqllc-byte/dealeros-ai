@@ -87,6 +87,14 @@ export function AuthGateway() {
   }
 
   async function submitRegister() {
+    if (!register.firstName.trim() || !register.lastName.trim() || !register.organizationName.trim() || !register.email.trim()) {
+      setError('Fill in your first name, last name, organization and email.');
+      return;
+    }
+    if (register.password.length < 12) {
+      setError('Your password is too short. Use at least 12 characters.');
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -167,7 +175,12 @@ export function AuthGateway() {
               <Input placeholder="Last name" value={register.lastName} onChange={(e) => setRegister({ ...register, lastName: e.target.value })} />
               <Input placeholder="Organization" value={register.organizationName} onChange={(e) => setRegister({ ...register, organizationName: e.target.value })} />
               <Input placeholder="Email" type="email" value={register.email} onChange={(e) => setRegister({ ...register, email: e.target.value })} />
-              <Input placeholder="Password" type="password" value={register.password} onChange={(e) => setRegister({ ...register, password: e.target.value })} />
+              <Input placeholder="Password" type="password" autoComplete="new-password" aria-describedby="password-rules" value={register.password} onChange={(e) => setRegister({ ...register, password: e.target.value })} />
+              <p id="password-rules" className={`text-sm ${register.password.length >= 12 ? 'text-emerald-700' : 'text-neutral-600'}`}>
+                {register.password.length >= 12
+                  ? 'Good length. It must not contain the first part of your email.'
+                  : `Use at least 12 characters${register.password.length ? ` (${12 - register.password.length} more to go)` : ''}. Do not use the first part of your email.`}
+              </p>
               <Button disabled={loading} onClick={submitRegister}>{loading ? 'Creating account...' : 'Create account'}</Button>
             </div>
           )}
