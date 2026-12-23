@@ -1,0 +1,34 @@
+# Render Blueprint: free web service + free Postgres.
+# The free database expires after 30 days; move it to a paid plan before
+# storing real customers or deals.
+databases:
+  - name: dealeros-db
+    plan: free
+    region: ohio
+    databaseName: dealeros
+    ipAllowList: []
+
+services:
+  - type: web
+    name: dealeros-ai
+    runtime: node
+    plan: free
+    region: ohio
+    branch: go-live
+    autoDeployTrigger: off
+    buildCommand: npm ci --include=dev && npx prisma generate && NEXT_PUBLIC_APP_URL=$RENDER_EXTERNAL_URL npm run build
+    startCommand: npx prisma migrate deploy && NEXT_PUBLIC_APP_URL=$RENDER_EXTERNAL_URL npx next start -H 0.0.0.0 -p $PORT
+    healthCheckPath: /api/health/live
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: dealeros-db
+          property: connectionString
+      - key: DIRECT_URL
+        fromDatabase:
+          name: dealeros-db
+          property: connectionString
+      - key: AUTH_TOKEN_SECRET
+        generateValue: true
