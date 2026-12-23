@@ -52,7 +52,7 @@ describeForRouteTests('sales domain', () => {
     expect(createdBody.data.deliveryChecklist.length).toBeGreaterThan(0);
 
     const { PATCH } = await import('../../app/api/sales/[id]/route');
-    const completed = await PATCH(jsonRequest('PATCH', { status: 'COMPLETED' }), { params: { id: createdBody.data.id } });
+    const completed = await PATCH(jsonRequest('PATCH', { status: 'COMPLETED' }), { params: Promise.resolve({ id: createdBody.data.id }) });
     expect(completed.status).toBe(200);
 
     const vehicle = await testDb.vehicle.findUnique({ where: { id: vehicleA.id } });
@@ -74,7 +74,7 @@ describeForRouteTests('sales domain', () => {
     const firstItemId = createdBody.data.deliveryChecklist[0].id;
 
     const { PATCH } = await import('../../app/api/sales/[id]/checklist/route');
-    const res = await PATCH(jsonRequest('PATCH', { itemId: firstItemId, completed: true }), { params: { id: createdBody.data.id } });
+    const res = await PATCH(jsonRequest('PATCH', { itemId: firstItemId, completed: true }), { params: Promise.resolve({ id: createdBody.data.id }) });
     const body = await jsonBody(res);
     expect(body.data.find((i: { id: string }) => i.id === firstItemId).completed).toBe(true);
   });
@@ -84,13 +84,13 @@ describeForRouteTests('sales domain', () => {
     const sale = await jsonBody(await createSale(jsonRequest('POST', { vehicleId: vehicleA.id, customerId: customerA.id, salePrice: 24000 })));
 
     const { POST } = await import('../../app/api/sales/[id]/trade-ins/route');
-    const res = await POST(jsonRequest('POST', { make: 'Toyota', model: 'Camry', appraisedValue: 9000 }), { params: { id: sale.data.id } });
+    const res = await POST(jsonRequest('POST', { make: 'Toyota', model: 'Camry', appraisedValue: 9000 }), { params: Promise.resolve({ id: sale.data.id }) });
     expect(res.status).toBe(201);
     expect((await jsonBody(res)).data.appraisedValue).toBeTruthy();
   });
 
   it('auto-appraises a trade-in from a decoded VIN when no manual value is given', async () => {
-    vi.mock('@/lib/vin-intelligence/services/vin-decoder-service', async (importOriginal) => {
+    vi.doMock('@/lib/vin-intelligence/services/vin-decoder-service', async (importOriginal) => {
       const actual = await importOriginal<typeof import('@/lib/vin-intelligence/services/vin-decoder-service')>();
       return {
         ...actual,
@@ -119,7 +119,7 @@ describeForRouteTests('sales domain', () => {
     const sale = await jsonBody(await createSale(jsonRequest('POST', { vehicleId: vehicleA.id, customerId: customerA.id, salePrice: 24000 })));
 
     const { POST } = await import('../../app/api/sales/[id]/financing/route');
-    const res = await POST(jsonRequest('POST', { principal: 20000, apr: 6, termMonths: 60 }), { params: { id: sale.data.id } });
+    const res = await POST(jsonRequest('POST', { principal: 20000, apr: 6, termMonths: 60 }), { params: Promise.resolve({ id: sale.data.id }) });
     const body = await jsonBody(res);
     expect(res.status).toBe(201);
     expect(body.data.payment.monthlyPayment).toBeCloseTo(386.66, 1);
@@ -130,14 +130,14 @@ describeForRouteTests('sales domain', () => {
     const sale = await jsonBody(await createSale(jsonRequest('POST', { vehicleId: vehicleA.id, customerId: customerA.id, salePrice: 24000 })));
 
     const { POST: createDocument } = await import('../../app/api/sales/[id]/documents/route');
-    const document = await jsonBody(await createDocument(jsonRequest('POST', { type: 'PURCHASE_AGREEMENT' }), { params: { id: sale.data.id } }));
+    const document = await jsonBody(await createDocument(jsonRequest('POST', { type: 'PURCHASE_AGREEMENT' }), { params: Promise.resolve({ id: sale.data.id }) }));
 
     const { GET: getPdf } = await import('../../app/api/sales/[id]/documents/[documentId]/pdf/route');
-    const pdfRes = await getPdf(jsonRequest('GET'), { params: { id: sale.data.id, documentId: document.data.id } });
+    const pdfRes = await getPdf(jsonRequest('GET'), { params: Promise.resolve({ id: sale.data.id, documentId: document.data.id }) });
     expect(pdfRes.headers.get('Content-Type')).toBe('application/pdf');
 
     const { POST: sign } = await import('../../app/api/sales/[id]/documents/[documentId]/sign/route');
-    const signRes = await sign(jsonRequest('POST', { signedByName: 'Jane Doe' }), { params: { id: sale.data.id, documentId: document.data.id } });
+    const signRes = await sign(jsonRequest('POST', { signedByName: 'Jane Doe' }), { params: Promise.resolve({ id: sale.data.id, documentId: document.data.id }) });
     const signBody = await jsonBody(signRes);
     expect(signBody.data.signatureStatus).toBe('SIGNED');
     expect(signBody.data.signatureMethod).toBe('MANUAL_WET_SIGNATURE');

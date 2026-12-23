@@ -100,10 +100,10 @@ describeForRouteTests('CRM notes, communications, appointments, email templates'
     expect(created.status).toBe(201);
 
     const { PATCH, DELETE } = await import('../../app/api/crm/appointments/[id]/route');
-    const updated = await PATCH(jsonRequest('PATCH', { status: 'COMPLETED' }), { params: { id: createdBody.data.id } });
+    const updated = await PATCH(jsonRequest('PATCH', { status: 'COMPLETED' }), { params: Promise.resolve({ id: createdBody.data.id }) });
     expect((await jsonBody(updated)).data.status).toBe('COMPLETED');
 
-    const deleted = await DELETE(jsonRequest('DELETE'), { params: { id: createdBody.data.id } });
+    const deleted = await DELETE(jsonRequest('DELETE'), { params: Promise.resolve({ id: createdBody.data.id }) });
     expect(deleted.status).toBe(200);
   });
 });

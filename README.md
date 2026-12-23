@@ -5,7 +5,7 @@ risk intelligence (NHTSA-backed, with pluggable premium data providers),
 CRM, inventory workflows, a sales/deal-builder pipeline, an AI Dealer
 Copilot, analytics, Stripe billing, team/API-key management, in-app
 notifications, and a platform-wide Super Admin console - built on
-Next.js 14 (App Router) and PostgreSQL via Prisma.
+Next.js 15 (App Router) and PostgreSQL via Prisma.
 
 ## Documentation
 

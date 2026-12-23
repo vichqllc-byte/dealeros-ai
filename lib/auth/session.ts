@@ -21,7 +21,7 @@ export const getSession = cache(async (): Promise<AuthSession | null> => {
     return getTestSession();
   }
 
-  const accessToken = cookies().get(ACCESS_TOKEN_COOKIE)?.value;
+  const accessToken = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
   const tokenId = await verifySignedTokenIntegrity(accessToken);
 
   if (tokenId) {
@@ -46,7 +46,7 @@ export const getSession = cache(async (): Promise<AuthSession | null> => {
   }
 
   // No valid cookie session - fall back to a bearer API key, if present.
-  const authorizationHeader = headers().get('authorization');
+  const authorizationHeader = (await headers()).get('authorization');
   if (authorizationHeader?.startsWith('Bearer ')) {
     return authenticateApiKey(authorizationHeader.slice('Bearer '.length));
   }

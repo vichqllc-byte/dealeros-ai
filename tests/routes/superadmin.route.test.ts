@@ -73,21 +73,21 @@ describeForRouteTests('superadmin console routes', () => {
 
   it('gets tenant detail including its members', async () => {
     const { GET } = await import('../../app/api/superadmin/tenants/[id]/route');
-    const res = await GET(new Request('http://localhost/test'), { params: { id: 'org-a' } });
+    const res = await GET(new Request('http://localhost/test'), { params: Promise.resolve({ id: 'org-a' }) });
     const body = await jsonBody(res);
     expect(body.data.tenant.memberships).toHaveLength(2);
   });
 
   it('returns 404 for an unknown tenant', async () => {
     const { GET } = await import('../../app/api/superadmin/tenants/[id]/route');
-    const res = await GET(new Request('http://localhost/test'), { params: { id: 'not-a-real-org' } });
+    const res = await GET(new Request('http://localhost/test'), { params: Promise.resolve({ id: 'not-a-real-org' }) });
     expect(res.status).toBe(404);
   });
 
   it('views another organization audit log (cross-tenant, superadmin-only)', async () => {
     await testDb.auditLog.create({ data: { organizationId: 'org-b', action: 'create', entityType: 'vehicle', entityId: 'v1' } });
     const { GET } = await import('../../app/api/superadmin/tenants/[id]/audit/route');
-    const res = await GET(new Request('http://localhost/test'), { params: { id: 'org-b' } });
+    const res = await GET(new Request('http://localhost/test'), { params: Promise.resolve({ id: 'org-b' }) });
     const body = await jsonBody(res);
     expect(body.data.auditLog).toHaveLength(1);
   });

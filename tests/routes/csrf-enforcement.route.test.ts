@@ -64,7 +64,7 @@ describeForRouteTests('CSRF enforcement on state-changing routes', () => {
   it('rejects transitioning a vehicle inventory stage without a CSRF token', async () => {
     const vehicle = await testDb.vehicle.create({ data: { organizationId: 'org-a', vin: '1HGCM82633A004352' } });
     const { POST } = await import('../../app/api/vehicles/[id]/stage/route');
-    const res = await POST(requestWithoutCsrf('POST', { toStage: 'PURCHASE' }), { params: { id: vehicle.id } });
+    const res = await POST(requestWithoutCsrf('POST', { toStage: 'PURCHASE' }), { params: Promise.resolve({ id: vehicle.id }) });
     expect(res.status).toBe(403);
 
     const untouched = await testDb.vehicle.findUnique({ where: { id: vehicle.id } });

@@ -6,10 +6,10 @@ import { handleRouteError, ok } from '@/lib/api/responses';
 // platform-operations capability, distinct from the per-org
 // `audit.read` permission (see lib/rbac/permissions.ts), which stays
 // scoped to a user's own organization per the Phase 3 isolation fix.
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requireSuperAdmin();
-    const auditLog = await db.auditLog.findMany({ where: { organizationId: params.id }, orderBy: { createdAt: 'desc' }, take: 200 });
+    const auditLog = await db.auditLog.findMany({ where: { organizationId: (await params).id }, orderBy: { createdAt: 'desc' }, take: 200 });
     return ok({ auditLog });
   } catch (error) {
     return handleRouteError(error);

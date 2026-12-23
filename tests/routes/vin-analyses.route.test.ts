@@ -72,7 +72,7 @@ describeForRouteTests('vin analysis routes', () => {
   it('PATCH updates same-organization analysis', async () => {
     useSession(authMocks.dealer);
     const { PATCH } = await import('../../app/api/vin-analyses/[id]/route');
-    const res = await PATCH(jsonRequest('PATCH', { confidenceScore: 0.95 }), { params: { id: 'vin-a' } });
+    const res = await PATCH(jsonRequest('PATCH', { confidenceScore: 0.95 }), { params: Promise.resolve({ id: 'vin-a' }) });
     expect(res.status).toBe(200);
     expect((await testDb.vinAnalysis.findUnique({ where: { id: 'vin-a' } }))?.confidenceScore).toBe(0.95);
   });
@@ -80,7 +80,7 @@ describeForRouteTests('vin analysis routes', () => {
   it('DELETE removes same-organization analysis and writes logs', async () => {
     useSession(authMocks.dealer);
     const { DELETE } = await import('../../app/api/vin-analyses/[id]/route');
-    const res = await DELETE(jsonRequest('DELETE'), { params: { id: 'vin-a' } });
+    const res = await DELETE(jsonRequest('DELETE'), { params: Promise.resolve({ id: 'vin-a' }) });
     expect(res.status).toBe(200);
     expect(await testDb.vinAnalysis.findUnique({ where: { id: 'vin-a' } })).toBeNull();
     expect(await testDb.auditLog.count({ where: { entityType: 'vin_analysis', entityId: 'vin-a' } })).toBe(1);
@@ -104,8 +104,8 @@ describeForRouteTests('vin analysis routes', () => {
   it('denies wrong-organization update and delete', async () => {
     useSession(authMocks.dealer);
     const route = await import('../../app/api/vin-analyses/[id]/route');
-    expect((await route.PATCH(jsonRequest('PATCH', { confidenceScore: 0.7 }), { params: { id: 'vin-b' } })).status).toBe(404);
-    expect((await route.DELETE(jsonRequest('DELETE'), { params: { id: 'vin-b' } })).status).toBe(404);
+    expect((await route.PATCH(jsonRequest('PATCH', { confidenceScore: 0.7 }), { params: Promise.resolve({ id: 'vin-b' }) })).status).toBe(404);
+    expect((await route.DELETE(jsonRequest('DELETE'), { params: Promise.resolve({ id: 'vin-b' }) })).status).toBe(404);
   });
 
   it('returns validation errors on bad input', async () => {

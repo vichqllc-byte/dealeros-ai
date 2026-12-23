@@ -73,7 +73,7 @@ describeForRouteTests('account self-service routes', () => {
 
   it('revokes another one of the user own sessions', async () => {
     const { DELETE } = await import('../../app/api/account/sessions/[id]/route');
-    const res = await DELETE(jsonRequest('DELETE'), { params: { id: otherSessionId } });
+    const res = await DELETE(jsonRequest('DELETE'), { params: Promise.resolve({ id: otherSessionId }) });
     expect(res.status).toBe(200);
 
     const revoked = await testDb.session.findUnique({ where: { id: otherSessionId } });
@@ -93,7 +93,7 @@ describeForRouteTests('account self-service routes', () => {
     });
 
     const { DELETE } = await import('../../app/api/account/sessions/[id]/route');
-    const res = await DELETE(jsonRequest('DELETE'), { params: { id: foreignSession.id } });
+    const res = await DELETE(jsonRequest('DELETE'), { params: Promise.resolve({ id: foreignSession.id }) });
     expect(res.status).toBe(404);
   });
 

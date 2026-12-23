@@ -12,11 +12,11 @@ const EXAMPLE_COSTS = { repairCost: 450, transportCost: 150, auctionFees: 400 };
 /** Only ever send someone to a page on this site. */
 const safeNext = (value?: string) => (value && /^\/(dealer|vendor|admin)(\/[\w\-/]*)?$/.test(value) ? value : '/dealer');
 
-export default async function HomePage({ searchParams }: { searchParams: { next?: string } }) {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const session = await getSession();
   if (session) redirect(session.role === 'VENDOR_MANAGER' ? '/vendor' : '/dealer');
 
-  const next = safeNext(searchParams.next);
+  const next = safeNext((await searchParams).next);
   const example = evaluateDeal({ resalePrice: 4200, price: 1400, targetRoi: 0.5, ...EXAMPLE_COSTS });
   const page = (
     <main className="min-h-screen bg-ink lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(420px,500px)]">
@@ -32,5 +32,5 @@ export default async function HomePage({ searchParams }: { searchParams: { next?
       <div className="flex items-center bg-white px-5 py-8 sm:px-10"><div className="mx-auto w-full max-w-[400px]"><AuthForm next={next} emailReady={isEmailConfigured()} /></div></div>
     </main>
   );
-  return cookies().has(REFRESH_TOKEN_COOKIE) ? <Resume next={next}>{page}</Resume> : page;
+  return (await cookies()).has(REFRESH_TOKEN_COOKIE) ? <Resume next={next}>{page}</Resume> : page;
 }

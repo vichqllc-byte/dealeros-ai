@@ -17,15 +17,9 @@ const nextConfig = {
       ]
     }];
   },
-  experimental: {
-    // @node-rs/argon2 ships native .node binaries; keep it out of the
-    // webpack bundle so Node's native `require` loads it at runtime instead.
-    serverComponentsExternalPackages: ['@node-rs/argon2'],
-    // Enables instrumentation.ts's register() hook (startup env
-    // validation). Harmless if already stable/default in this Next
-    // version - an unrecognized experimental key just warns, not fails.
-    instrumentationHook: true
-  }
+  // @node-rs/argon2 ships native .node binaries; keep it out of the bundle
+  // so Node's native `require` loads it at runtime instead.
+  serverExternalPackages: ['@node-rs/argon2', 'exceljs']
 };
 
 export default nextConfig;

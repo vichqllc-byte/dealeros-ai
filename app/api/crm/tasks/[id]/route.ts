@@ -3,23 +3,23 @@ import { deleteTaskForOrg, updateTaskForOrg } from '@/lib/server/crm/task-servic
 import { handleRouteError, ok } from '@/lib/api/responses';
 import { requireCsrfToken } from '@/lib/security/guards';
 
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireRoutePermission('crm.write');
     requireCsrfToken(request);
     const body = await request.json();
-    const data = await updateTaskForOrg(auth.session.organizationId, auth.session.userId, params.id, body);
+    const data = await updateTaskForOrg(auth.session.organizationId, auth.session.userId, (await params).id, body);
     return ok(data);
   } catch (error) {
     return handleRouteError(error);
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const auth = await requireRoutePermission('crm.write');
     requireCsrfToken(request);
-    const data = await deleteTaskForOrg(auth.session.organizationId, auth.session.userId, params.id);
+    const data = await deleteTaskForOrg(auth.session.organizationId, auth.session.userId, (await params).id);
     return ok(data);
   } catch (error) {
     return handleRouteError(error);

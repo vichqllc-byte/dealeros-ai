@@ -68,7 +68,7 @@ describeForRouteTests('vehicle routes', () => {
   it('PATCH updates same-organization vehicle', async () => {
     useSession(authMocks.dealer);
     const { PATCH } = await import('../../app/api/vehicles/[id]/route');
-    const res = await PATCH(jsonRequest('PATCH', { make: 'Toyota' }), { params: { id: 'veh-a' } });
+    const res = await PATCH(jsonRequest('PATCH', { make: 'Toyota' }), { params: Promise.resolve({ id: 'veh-a' }) });
     expect(res.status).toBe(200);
     expect((await testDb.vehicle.findUnique({ where: { id: 'veh-a' } }))?.make).toBe('Toyota');
   });
@@ -76,7 +76,7 @@ describeForRouteTests('vehicle routes', () => {
   it('DELETE removes same-organization vehicle and writes logs', async () => {
     useSession(authMocks.dealer);
     const { DELETE } = await import('../../app/api/vehicles/[id]/route');
-    const res = await DELETE(jsonRequest('DELETE'), { params: { id: 'veh-a' } });
+    const res = await DELETE(jsonRequest('DELETE'), { params: Promise.resolve({ id: 'veh-a' }) });
     expect(res.status).toBe(200);
     expect(await testDb.vehicle.findUnique({ where: { id: 'veh-a' } })).toBeNull();
     expect(await testDb.auditLog.count({ where: { entityType: 'vehicle', entityId: 'veh-a' } })).toBe(1);
@@ -100,8 +100,8 @@ describeForRouteTests('vehicle routes', () => {
   it('denies wrong-organization update and delete', async () => {
     useSession(authMocks.dealer);
     const route = await import('../../app/api/vehicles/[id]/route');
-    expect((await route.PATCH(jsonRequest('PATCH', { make: 'Ford' }), { params: { id: 'veh-b' } })).status).toBe(404);
-    expect((await route.DELETE(jsonRequest('DELETE'), { params: { id: 'veh-b' } })).status).toBe(404);
+    expect((await route.PATCH(jsonRequest('PATCH', { make: 'Ford' }), { params: Promise.resolve({ id: 'veh-b' }) })).status).toBe(404);
+    expect((await route.DELETE(jsonRequest('DELETE'), { params: Promise.resolve({ id: 'veh-b' }) })).status).toBe(404);
   });
 
   it('returns validation errors on bad input', async () => {

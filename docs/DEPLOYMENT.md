@@ -35,6 +35,9 @@ available for glibc.
 - Start command: `npm run start` (`next start`) if not using the
   standalone Docker output, or `node .next/standalone/server.js` if it is.
 - `npm run start:prod` applies pending migrations, then starts the server.
+  Only `DATABASE_URL` is strictly required: it derives `AUTH_TOKEN_SECRET`
+  from it and works out the public URL on Replit, Railway and Render. Set
+  either one explicitly to override.
   Good for single-instance hosts (Replit, Railway, Render).
 - With several instances, run `npx prisma migrate deploy` as a release step,
   not as part of the build (migrations should run once, not per-instance).
