@@ -6,6 +6,7 @@ import { InlineRetry } from '@/components/feedback/inline-retry';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Table } from '@/components/ui/table';
 import { Toast } from '@/components/ui/toast';
 import type { ApiEnvelope } from '@/types/api';
@@ -144,6 +145,10 @@ export function DealerWorkspaceClient({
         return;
       }
       setToast({ title: successMessage });
+      setEditingVehicleId(null);
+      setEditingAnalysisId(null);
+      setVehicleForm({ listingUrl: '', vin: '', year: '', make: '', model: '', workflowState: '' });
+      setVinForm({ vehicleId: '', marketValue: '', wholesaleValue: '', projectedRoi: '', confidenceScore: '', recommendation: 'NEGOTIATE', workflowState: '' });
       router.refresh();
     } catch (error) {
       setToast({ title: 'Request failed', description: error instanceof Error ? error.message : 'Unknown error' });
@@ -158,7 +163,8 @@ export function DealerWorkspaceClient({
     setDeleting(url);
     setRetryTarget(null);
     try {
-      const response = await fetch(url, { method: 'DELETE' });
+      const csrfToken = readCookie(CSRF_COOKIE) ?? (await initCsrfToken());
+      const response = await fetch(url, { method: 'DELETE', credentials: 'same-origin', headers: csrfToken ? { [CSRF_HEADER]: csrfToken } : {} });
       const result: ApiEnvelope<unknown> = await response.json();
       if (!result.ok) {
         setToast({ title: result.error.message, description: result.error.code });
@@ -272,12 +278,12 @@ export function DealerWorkspaceClient({
         <h3 className="text-lg font-semibold">Paste Auction URL</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-[1fr_auto]">
           <Input disabled={controlsDisabled || runningAuctionFlow} placeholder="https://www.iaai.com/... or https://www.copart.com/..." value={auctionUrlInput} onChange={(e) => setAuctionUrlInput(e.target.value)} />
-          <Button disabled={controlsDisabled || runningAuctionFlow || !auctionUrlInput.trim()} onClick={runAuctionUrlFlow}>{runningAuctionFlow ? 'DealerOS is working...' : 'DealerOS does everything'}</Button>
+          <Button disabled={controlsDisabled || runningAuctionFlow || !auctionUrlInput.trim()} onClick={runAuctionUrlFlow}>{runningAuctionFlow ? 'DealerOS is working...' : 'Analyze this car'}</Button>
         </div>
 
         {auctionFlowResult ? (
           <div className="mt-5 grid gap-3 rounded-xl border border-border bg-neutral-50 p-4 sm:grid-cols-2 lg:grid-cols-6">
-            <div className="sm:col-span-2 lg:col-span-6 text-sm font-medium text-neutral-700">Vehicle appears: {auctionFlowResult.vehicleLabel}</div>
+            <div className="break-all sm:col-span-2 lg:col-span-6 text-sm font-medium text-neutral-700">Vehicle: {auctionFlowResult.vehicleLabel}</div>
             <div>
               <div className="text-xs uppercase tracking-[0.15em] text-neutral-500">Market value</div>
               <div className="mt-1 font-semibold">{formatMoney(auctionFlowResult.marketValue)}</div>
@@ -319,7 +325,10 @@ export function DealerWorkspaceClient({
             <Input disabled={controlsDisabled} placeholder="Year" value={vehicleForm.year} onChange={(e) => setVehicleForm({ ...vehicleForm, year: e.target.value })} />
             <Input disabled={controlsDisabled} placeholder="Make" value={vehicleForm.make} onChange={(e) => setVehicleForm({ ...vehicleForm, make: e.target.value })} />
             <Input disabled={controlsDisabled} placeholder="Model" value={vehicleForm.model} onChange={(e) => setVehicleForm({ ...vehicleForm, model: e.target.value })} />
-            <Input disabled={controlsDisabled} placeholder="Workflow state" value={vehicleForm.workflowState || ''} onChange={(e) => setVehicleForm({ ...vehicleForm, workflowState: e.target.value })} />
+            <Select aria-label="Vehicle workflow state" disabled={controlsDisabled} value={vehicleForm.workflowState || ''} onChange={(e) => setVehicleForm({ ...vehicleForm, workflowState: e.target.value })}>
+              <option value="">Workflow state (optional)</option>
+              {['NEW', 'CONTACTED', 'QUALIFIED', 'OFFERED', 'PURCHASED', 'SOLD', 'PASSED'].map((state) => <option key={state} value={state}>{state}</option>)}
+            </Select>
             <Button disabled={controlsDisabled} onClick={() => handleSubmit(editingVehicleId ? `/api/vehicles/${editingVehicleId}` : '/api/vehicles', editingVehicleId ? 'PATCH' : 'POST', { listingUrl: vehicleForm.listingUrl || undefined, vin: vehicleForm.vin || undefined, year: vehicleForm.year ? Number(vehicleForm.year) : undefined, make: vehicleForm.make || undefined, model: vehicleForm.model || undefined, workflowState: vehicleForm.workflowState || undefined }, editingVehicleId ? 'Vehicle updated' : 'Vehicle created')}>
               {saving ? 'Saving…' : editingVehicleId ? 'Update vehicle' : 'Create vehicle'}
             </Button>
@@ -331,13 +340,22 @@ export function DealerWorkspaceClient({
           <h3 className="text-lg font-semibold">{editingAnalysisId ? 'Edit VIN analysis' : 'Create VIN analysis'}</h3>
           {editingAnalysisId ? <p className="mt-2 text-xs text-neutral-500">Editing an existing analysis. Use clear to switch back to create mode.</p> : null}
           <div className="mt-4 grid gap-3">
-            <Input disabled={controlsDisabled} placeholder="Vehicle ID" value={vinForm.vehicleId} onChange={(e) => setVinForm({ ...vinForm, vehicleId: e.target.value })} />
+            <Select aria-label="Vehicle to analyze" disabled={controlsDisabled} value={vinForm.vehicleId} onChange={(e) => setVinForm({ ...vinForm, vehicleId: e.target.value })}>
+              <option value="">Select vehicle</option>
+              {vehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{[vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ')} {getVehicleLabel(vehicle)}</option>)}
+            </Select>
             {errors.vehicleId ? <p className="text-sm text-red-600">{errors.vehicleId}</p> : null}
             <Input disabled={controlsDisabled} placeholder="Market value" value={vinForm.marketValue} onChange={(e) => setVinForm({ ...vinForm, marketValue: e.target.value })} />
             <Input disabled={controlsDisabled} placeholder="Wholesale value" value={vinForm.wholesaleValue} onChange={(e) => setVinForm({ ...vinForm, wholesaleValue: e.target.value })} />
             <Input disabled={controlsDisabled} placeholder="Projected ROI" value={vinForm.projectedRoi} onChange={(e) => setVinForm({ ...vinForm, projectedRoi: e.target.value })} />
             <Input disabled={controlsDisabled} placeholder="Confidence score (0-1)" value={vinForm.confidenceScore} onChange={(e) => setVinForm({ ...vinForm, confidenceScore: e.target.value })} />
-            <Input disabled={controlsDisabled} placeholder="Workflow state" value={vinForm.workflowState || ''} onChange={(e) => setVinForm({ ...vinForm, workflowState: e.target.value })} />
+            <Select aria-label="Recommendation" disabled={controlsDisabled} value={vinForm.recommendation} onChange={(e) => setVinForm({ ...vinForm, recommendation: e.target.value })}>
+              {['BUY', 'NEGOTIATE', 'WAIT', 'PASS'].map((option) => <option key={option} value={option}>My call: {option}</option>)}
+            </Select>
+            <Select aria-label="Analysis workflow state" disabled={controlsDisabled} value={vinForm.workflowState || ''} onChange={(e) => setVinForm({ ...vinForm, workflowState: e.target.value })}>
+              <option value="">Workflow state (optional)</option>
+              {['NEW', 'REVIEWED', 'QUALIFIED', 'OFFERED', 'PURCHASED', 'SOLD', 'PASSED'].map((state) => <option key={state} value={state}>{state}</option>)}
+            </Select>
             <Button disabled={controlsDisabled} onClick={() => handleSubmit(editingAnalysisId ? `/api/vin-analyses/${editingAnalysisId}` : '/api/vin-analyses', editingAnalysisId ? 'PATCH' : 'POST', { vehicleId: vinForm.vehicleId, decodedPayload: { source: 'manual-form' }, marketValue: vinForm.marketValue ? Number(vinForm.marketValue) : undefined, wholesaleValue: vinForm.wholesaleValue ? Number(vinForm.wholesaleValue) : undefined, projectedRoi: vinForm.projectedRoi ? Number(vinForm.projectedRoi) : undefined, confidenceScore: vinForm.confidenceScore ? Number(vinForm.confidenceScore) : undefined, recommendation: vinForm.recommendation, workflowState: vinForm.workflowState || undefined }, editingAnalysisId ? 'VIN analysis updated' : 'VIN analysis created')}>
               {saving ? 'Saving…' : editingAnalysisId ? 'Update VIN analysis' : 'Create VIN analysis'}
             </Button>
@@ -357,7 +375,7 @@ export function DealerWorkspaceClient({
             <Table headers={['VIN', 'Vehicle', 'Status', 'Workflow', 'Recommendation']} rows={vehicleRows} />
             <div className="flex flex-wrap gap-2">
               {filteredVehicles.map((vehicle) => (
-                <div key={vehicle.id} className="flex gap-2">
+                <div key={vehicle.id} className="flex max-w-full gap-2 [&>button:first-child]:min-w-0 [&>button:first-child]:break-all [&>button:first-child]:text-left">
                   <Button className="bg-white text-foreground border border-border" disabled={controlsDisabled} onClick={() => { setEditingVehicleId(vehicle.id); setVehicleForm({ listingUrl: vehicle.listingUrl || '', vin: vehicle.vin || '', year: vehicle.year?.toString() || '', make: vehicle.make || '', model: vehicle.model || '', workflowState: vehicle.workflowState || '' }); }}>Edit {getVehicleLabel(vehicle)}</Button>
                   <Button className="bg-red-600" disabled={controlsDisabled || deleting === `/api/vehicles/${vehicle.id}`} onClick={() => handleDelete(`/api/vehicles/${vehicle.id}`, 'Vehicle deleted')}>
                     {deleting === `/api/vehicles/${vehicle.id}` ? 'Deleting…' : 'Delete'}
@@ -381,7 +399,7 @@ export function DealerWorkspaceClient({
             <Table headers={['Vehicle', 'Recommendation', 'Workflow', 'Projected ROI']} rows={analysisRows} />
             <div className="flex flex-wrap gap-2">
               {filteredAnalyses.map((analysis) => (
-                <div key={analysis.id} className="flex gap-2">
+                <div key={analysis.id} className="flex max-w-full gap-2 [&>button:first-child]:min-w-0 [&>button:first-child]:break-all [&>button:first-child]:text-left">
                   <Button className="bg-white text-foreground border border-border" disabled={controlsDisabled} onClick={() => { setEditingAnalysisId(analysis.id); setVinForm({ vehicleId: analysis.vehicleId, marketValue: '', wholesaleValue: '', projectedRoi: analysis.projectedRoi?.toString() || '', confidenceScore: '', recommendation: analysis.recommendation || 'NEGOTIATE', workflowState: analysis.workflowState || '' }); }}>Edit analysis {getVehicleLabel(analysis.vehicle)}</Button>
                   <Button className="bg-red-600" disabled={controlsDisabled || deleting === `/api/vin-analyses/${analysis.id}`} onClick={() => handleDelete(`/api/vin-analyses/${analysis.id}`, 'VIN analysis deleted')}>
                     {deleting === `/api/vin-analyses/${analysis.id}` ? 'Deleting…' : 'Delete'}

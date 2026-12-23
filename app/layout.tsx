@@ -2,8 +2,8 @@ import './globals.css';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'DealersOS',
-  description: 'Production scaffold for DealersOS AI'
+  title: 'DealerOS',
+  description: 'Dealer management software'
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

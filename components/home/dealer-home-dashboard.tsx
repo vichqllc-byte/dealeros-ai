@@ -1,14 +1,14 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Table } from '@/components/ui/table';
-
-const CSRF_COOKIE = 'csrf_token';
-const CSRF_HEADER = 'x-csrf-token';
+import { AppNav } from '@/components/app-nav';
+import { apiSend } from '@/lib/client/api';
 
 type HomeProps = {
   user: { email: string; role: string };
@@ -22,21 +22,35 @@ type HomeProps = {
   canManageRoles: boolean;
 };
 
-function readCookie(name: string): string | null {
-  const match = document.cookie
-    .split(';')
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${name}=`));
-
-  if (!match) return null;
-  return decodeURIComponent(match.slice(name.length + 1));
-}
-
 function getVehicleLabel(vehicle: { vin?: string | null; listingUrl?: string | null }) {
   return vehicle.vin ?? vehicle.listingUrl ?? 'Pending auction vehicle';
 }
 
+/** Shows an API result as readable label/value rows instead of raw code. */
+function Facts({ value }: { value: Record<string, any> }) {
+  const rows: Array<[string, string]> = [];
+  const walk = (item: Record<string, any>) => {
+    for (const [key, v] of Object.entries(item)) {
+      if (v == null || v === '' || /id$/i.test(key)) continue;
+      if (Array.isArray(v)) { if (v.length) rows.push([key, v.map((x) => (typeof x === 'object' ? Object.values(x).join(' ') : String(x))).join(' ')]); }
+      else if (typeof v === 'object') walk(v);
+      else rows.push([key, typeof v === 'number' ? v.toLocaleString('en-US') : String(v).replace(/_/g, ' ')]);
+    }
+  };
+  walk(value);
+  return (
+    <dl className="mt-3 divide-y divide-border rounded-xl border border-border text-sm">
+      {rows.map(([key, text], i) => (
+        <div key={i} className="grid grid-cols-[40%_1fr] gap-2 px-3 py-2">
+          <dt className="capitalize text-neutral-500">{key.replace(/([A-Z])/g, ' $1')}</dt><dd>{text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function DealerHomeDashboard(props: HomeProps) {
+  const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [vehicleQuery, setVehicleQuery] = useState('');
@@ -73,115 +87,43 @@ export function DealerHomeDashboard(props: HomeProps) {
   const customerRows = useMemo(() => filteredCustomers.map((c) => [`${c.firstName} ${c.lastName}`, c.email ?? '-', c.status]), [filteredCustomers]);
   const dealRows = useMemo(() => filteredDeals.map((d) => [d.id.slice(0, 8), d.customerName, d.vehicleVin ?? '-', d.stage, d.amount ?? '-']), [filteredDeals]);
 
-  async function request(url: string, method: string, body?: unknown) {
-    setBusy(`${method}:${url}`);
+  async function run(key: string, action: () => Promise<void>) {
+    setBusy(key);
     setMessage(null);
     try {
-      const response = await fetch(url, {
-        method,
-        headers: body ? { 'Content-Type': 'application/json' } : undefined,
-        body: body ? JSON.stringify(body) : undefined
-      });
-      const payload = await response.json();
-      if (!payload.ok) throw new Error(payload.error?.message ?? 'Request failed');
-      setMessage('Saved successfully. Refreshing dashboard...');
-      window.location.reload();
-      return payload.data;
+      await action();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Request failed');
-      throw error;
     } finally {
       setBusy(null);
     }
   }
 
-  async function initCsrfToken() {
-    try {
-      await fetch('/api/auth/csrf', {
-        method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store'
+  function request(url: string, method: 'POST' | 'PATCH', body?: unknown) {
+    return run(`${method}:${url}`, async () => {
+      await apiSend(url, method, body);
+      router.refresh();
+      setMessage('Saved.');
+    });
+  }
+
+  function createVehicle() {
+    return run('vehicle', async () => {
+      await apiSend('/api/vehicles', 'POST', {
+        listingUrl: vehicleForm.listingUrl.trim() || undefined,
+        vin: vehicleForm.vin.trim() || undefined,
+        make: vehicleForm.make || undefined,
+        model: vehicleForm.model || undefined,
+        year: vehicleForm.year ? Number(vehicleForm.year) : undefined
       });
-    } catch {
-      return null;
-    }
-
-    return readCookie(CSRF_COOKIE);
+      setVehicleForm({ listingUrl: '', vin: '', make: '', model: '', year: '' });
+      router.refresh();
+      setMessage('Vehicle saved.');
+    });
   }
 
-  async function createVehicle() {
-    setBusy('POST:/api/vehicles');
-    setMessage(null);
-    try {
-      const csrfToken = readCookie(CSRF_COOKIE) ?? (await initCsrfToken());
-      if (!csrfToken) throw new Error('Could not initialize secure session token. Refresh and try again.');
-
-      const response = await fetch('/api/vehicles', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          [CSRF_HEADER]: csrfToken
-        },
-        body: JSON.stringify({
-          listingUrl: vehicleForm.listingUrl || undefined,
-          vin: vehicleForm.vin || undefined,
-          make: vehicleForm.make || undefined,
-          model: vehicleForm.model || undefined,
-          year: vehicleForm.year ? Number(vehicleForm.year) : undefined
-        })
-      });
-
-      const payload = await response.json();
-      if (!payload.ok) throw new Error(payload.error?.message ?? 'Request failed');
-      setMessage('Saved successfully. Refreshing dashboard...');
-      window.location.reload();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Request failed');
-      throw error;
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function decodeVin() {
-    setBusy('vin-decode');
-    setMessage(null);
-    try {
-      const res = await fetch('/api/vin-decode', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ vin: vinInput })
-      });
-      const body = await res.json();
-      if (!body.ok) throw new Error(body.error?.message ?? 'VIN decode failed');
-      setVinResult(body.data);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'VIN decode failed');
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function fetchPricing(vehicleId: string) {
-    setBusy('pricing');
-    setMessage(null);
-    try {
-      const res = await fetch(`/api/pricing-recommendations/${vehicleId}`);
-      const body = await res.json();
-      if (!body.ok) throw new Error(body.error?.message ?? 'Pricing lookup failed');
-      setPricingOutput(body.data);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Pricing lookup failed');
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function logout() {
-    await request('/api/auth/logout', 'POST');
-    window.location.href = '/';
-  }
+  const decodeVin = () => run('vin-decode', async () => setVinResult(await apiSend('/api/vin-decode', 'POST', { vin: vinInput.trim() })));
+  const fetchPricing = (vehicleId: string) => run('pricing', async () => setPricingOutput(await apiSend(`/api/pricing-recommendations/${vehicleId}`)));
 
   return (
     <div className="min-h-screen bg-background">
@@ -194,8 +136,10 @@ export function DealerHomeDashboard(props: HomeProps) {
               <p className="text-xs text-neutral-500">{props.user.email}</p>
               <p className="text-xs text-neutral-500">Role: {props.user.role}</p>
             </div>
-            <nav className="grid gap-1 text-sm">
-              {[['Overview', 'overview'], ['Inventory', 'inventory'], ['VIN Decoder', 'vin'], ['CRM', 'crm'], ['Deals', 'deals'], ['Customers', 'customers'], ['Analytics', 'analytics'], ['Settings', 'settings'], ['Authentication', 'auth']].map(([label, id]) => (
+            <AppNav role={props.user.role} />
+            <p className="mb-1 mt-5 px-3 text-xs font-semibold uppercase tracking-[0.15em] text-neutral-500">On this page</p>
+            <nav className="flex flex-wrap gap-1 text-sm lg:grid">
+              {[['Overview', 'overview'], ['Inventory', 'inventory'], ['VIN Decoder', 'vin'], ['CRM', 'crm'], ['Deals', 'deals'], ['Customers', 'customers'], ['Analytics', 'analytics'], ['Settings', 'settings']].map(([label, id]) => (
                 <a key={id} href={`#${id}`} className="rounded-lg px-3 py-2 hover:bg-neutral-100">{label}</a>
               ))}
             </nav>
@@ -240,7 +184,7 @@ export function DealerHomeDashboard(props: HomeProps) {
                   <Input placeholder="Enter VIN" value={vinInput} onChange={(e) => setVinInput(e.target.value)} />
                   <Button disabled={busy === 'vin-decode'} onClick={decodeVin}>{busy === 'vin-decode' ? 'Decoding...' : 'Decode'}</Button>
                 </div>
-                {vinResult ? <pre className="mt-3 overflow-auto rounded-xl bg-neutral-900 p-3 text-xs text-neutral-100">{JSON.stringify(vinResult, null, 2)}</pre> : null}
+                {vinResult ? <Facts value={vinResult} /> : null}
               </Card>
               <Card>
                 <h3 className="text-lg font-semibold">AI Pricing Recommendation</h3>
@@ -250,7 +194,7 @@ export function DealerHomeDashboard(props: HomeProps) {
                     {props.vehicles.map((v) => <option key={v.id} value={v.id}>{getVehicleLabel(v)}</option>)}
                   </Select>
                 </div>
-                {pricingOutput ? <pre className="mt-3 overflow-auto rounded-xl bg-neutral-900 p-3 text-xs text-neutral-100">{JSON.stringify(pricingOutput, null, 2)}</pre> : null}
+                {pricingOutput ? <Facts value={pricingOutput} /> : null}
               </Card>
             </section>
 
@@ -269,7 +213,7 @@ export function DealerHomeDashboard(props: HomeProps) {
                   <Input placeholder="First name" value={crmForm.firstName} onChange={(e) => setCrmForm({ ...crmForm, firstName: e.target.value })} />
                   <Input placeholder="Last name" value={crmForm.lastName} onChange={(e) => setCrmForm({ ...crmForm, lastName: e.target.value })} />
                   <Input placeholder="Email" value={crmForm.email} onChange={(e) => setCrmForm({ ...crmForm, email: e.target.value })} />
-                  <Button disabled={!!busy} onClick={() => request('/api/customers', 'POST', crmForm)}>{busy ? 'Saving...' : 'Create Customer'}</Button>
+                  <Button disabled={!!busy} onClick={() => request('/api/customers', 'POST', { ...crmForm, email: crmForm.email.trim() || undefined })}>{busy ? 'Saving...' : 'Create Customer'}</Button>
                 </div>
               </Card>
             </section>
@@ -297,7 +241,7 @@ export function DealerHomeDashboard(props: HomeProps) {
                   </Select>
                   <Select value={dealForm.vehicleId} onChange={(e) => setDealForm({ ...dealForm, vehicleId: e.target.value })}>
                     <option value="">Select vehicle</option>
-                    {props.vehicles.map((v) => <option key={v.id} value={v.id}>{v.vin}</option>)}
+                    {props.vehicles.map((v) => <option key={v.id} value={v.id}>{getVehicleLabel(v)}</option>)}
                   </Select>
                   <Input placeholder="Amount" value={dealForm.amount} onChange={(e) => setDealForm({ ...dealForm, amount: e.target.value })} />
                   <Button disabled={!!busy} onClick={() => request('/api/deals', 'POST', { customerId: dealForm.customerId, vehicleId: dealForm.vehicleId || undefined, amount: dealForm.amount ? Number(dealForm.amount) : undefined })}>{busy ? 'Saving...' : 'Create Deal'}</Button>
@@ -336,7 +280,7 @@ export function DealerHomeDashboard(props: HomeProps) {
             <section id="settings" className="grid gap-4 lg:grid-cols-2">
               <Card>
                 <h3 className="text-lg font-semibold">Settings</h3>
-                <p className="mt-2 text-sm text-neutral-600">DealerOS workspace defaults and integration controls are configured through environment and APIs.</p>
+                <p className="mt-2 text-sm text-neutral-600">Signed in as {props.user.email}. Outside price and history services are not connected yet, so values shown are estimates.</p>
               </Card>
               <Card>
                 <h3 className="text-lg font-semibold">Roles & Permissions</h3>
@@ -358,17 +302,7 @@ export function DealerHomeDashboard(props: HomeProps) {
               </Card>
             </section>
 
-            <section id="auth" className="grid gap-4">
-              <Card>
-                <h3 className="text-lg font-semibold">Authentication</h3>
-                <p className="mt-2 text-sm text-neutral-600">Your session is active. Use logout to clear secure auth cookies and return to sign-in.</p>
-                <div className="mt-3">
-                  <Button className="bg-red-600" disabled={!!busy} onClick={logout}>Logout</Button>
-                </div>
-              </Card>
-            </section>
-
-            {message ? <p className="rounded-xl border border-border bg-white px-4 py-3 text-sm text-neutral-700">{message}</p> : null}
+            {message ? <p role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-xl rounded-xl border border-border bg-white px-4 py-3 text-sm text-neutral-800 shadow-lg">{message}</p> : null}
           </main>
         </div>
       </div>
