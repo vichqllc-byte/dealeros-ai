@@ -2,7 +2,7 @@ import type { AppRole } from '@/lib/auth/session';
 
 export const rolePermissions: Record<AppRole, string[]> = {
   DEALER_OWNER: [
-    'vehicles.read', 'vehicles.write', 'vin.write', 'audit.read', 'crm.read', 'crm.write', 'deals.read', 'deals.write', 'sales.read', 'sales.write',
+    'vehicles.read', 'vehicles.write', 'vin.write', 'audit.read', 'crm.read', 'crm.write', 'deals.read', 'deals.write', 'sales.read', 'sales.write', 'dms.manage',
     'customers.read', 'customers.write', 'analytics.read', 'notifications.read', 'notifications.write',
     'marketplace.write', 'integrations.read', 'roles.manage',
     'billing.read', 'billing.write', 'team.read', 'team.write'

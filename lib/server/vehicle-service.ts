@@ -196,6 +196,10 @@ export async function deleteVehicleForOrg(organizationId: string, actorUserId: s
   const existing = await db.vehicle.findFirst({ where: { id, organizationId } });
   if (!existing) throw new AppError('Vehicle not found', 404, 'NOT_FOUND');
 
+  // Deleting a car also deletes its sales, so a sold car must stay on the books.
+  const sold = await db.sale.count({ where: { vehicleId: id, organizationId, status: 'COMPLETED' } });
+  if (sold > 0) throw new AppError('This car has a completed sale, so it must stay in your records.', 409, 'HAS_SALE');
+
   const { count } = await db.vehicle.deleteMany({ where: { id, organizationId } });
   if (count === 0) throw new AppError('Vehicle not found', 404, 'NOT_FOUND');
 

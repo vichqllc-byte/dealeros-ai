@@ -10,6 +10,7 @@ const state = {
 
 vi.mock('@/lib/db/client', () => ({
   db: {
+    sale: { count: vi.fn().mockResolvedValue(0) },
     vehicle: {
       findMany: vi.fn(async ({ where }) => state.vehicles.filter((v) => v.organizationId === where.organizationId)),
       findFirst: vi.fn(async ({ where }) => state.vehicles.find((v) => {

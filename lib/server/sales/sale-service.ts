@@ -47,6 +47,10 @@ export async function updateSaleForOrg(organizationId: string, actorUserId: stri
   const existing = await db.sale.findFirst({ where: { id, organizationId }, include: { vehicle: true } });
   if (!existing) throw new AppError('Sale not found', 404, 'NOT_FOUND');
 
+  if (input.status && input.status !== existing.status && existing.saleType === 'BHPH') {
+    throw new AppError('Finish or cancel in-house financing deals from the DMS so the loan is set up correctly.', 422, 'USE_DMS');
+  }
+
   const { count } = await db.sale.updateMany({ where: { id, organizationId }, data: input });
   if (count === 0) throw new AppError('Sale not found', 404, 'NOT_FOUND');
   const sale = await db.sale.findFirstOrThrow({ where: { id, organizationId } });

@@ -40,6 +40,9 @@ export async function deleteCustomerForOrg(organizationId: string, actorUserId: 
   const existing = await db.customer.findFirst({ where: { id, organizationId } });
   if (!existing) throw new AppError('Customer not found', 404, 'NOT_FOUND');
 
+  // Deleting a customer also deletes their sales, so buyers must stay on the books.
+  const sales = await db.sale.count({ where: { customerId: id, organizationId, status: 'COMPLETED' } });
+  if (sales > 0) throw new AppError('This customer bought a car, so they must stay in your records.', 409, 'HAS_SALE');
   const { count } = await db.customer.deleteMany({ where: { id, organizationId } });
   if (count === 0) throw new AppError('Customer not found', 404, 'NOT_FOUND');
 

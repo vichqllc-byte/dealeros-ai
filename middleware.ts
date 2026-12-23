@@ -5,7 +5,7 @@ import { API_KEY_PREFIX } from '@/lib/security/api-key-format';
 import { verifySignedTokenIntegrity } from '@/lib/security/tokens';
 
 const protectedPrefixes = [
-  '/dealer', '/vendor', '/admin', '/analytics',
+  '/dealer', '/vendor', '/admin', '/analytics', '/dms', '/api/dms',
   '/api/vehicles', '/api/vin-analyses', '/api/crm', '/api/inventory', '/api/sales', '/api/copilot', '/api/analytics',
   '/api/billing', '/api/team', '/api/account', '/api/superadmin'
 ];
@@ -58,7 +58,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/dealer/:path*', '/vendor/:path*', '/admin/:path*', '/analytics/:path*',
+    '/dealer/:path*', '/vendor/:path*', '/admin/:path*', '/analytics/:path*', '/dms/:path*', '/api/dms/:path*',
     '/api/vehicles/:path*', '/api/vin-analyses/:path*', '/api/crm/:path*',
     '/api/inventory/:path*', '/api/sales/:path*', '/api/copilot/:path*', '/api/analytics/:path*',
     '/api/billing/:path*', '/api/team/:path*', '/api/account/:path*', '/api/superadmin/:path*'

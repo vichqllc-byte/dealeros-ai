@@ -11,7 +11,7 @@ const config: Config = {
       colors: {
         background: '#f7f6f2',
         foreground: '#28251d',
-        primary: '#01696f',
+        primary: '#80600a',
         surface: '#f9f8f5',
         border: '#d4d1ca'
       }

@@ -233,6 +233,11 @@ model Organization {
   invitations       Invitation[]
   apiKeys           ApiKey[]
   notifications     Notification[]
+  vehicleExpenses   VehicleExpense[]
+  loans             DealerLoan[]
+  ledgerEntries     LedgerEntry[]
+  repairOrders      RepairOrder[]
+  parts             Part[]
 }
 
 model User {
@@ -289,6 +294,11 @@ model Vehicle {
   acquisitionSource String?
   auctionSource     AuctionSource?
   listingUrl        String?
+  stockNumber       String?
+  color             String?
+  askingPrice       Decimal?           @db.Decimal(12, 2)
+  titleStatus       String             @default("NOT_RECEIVED")
+  purchasedAt       DateTime?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -300,70 +310,72 @@ model Vehicle {
   priceRecords      PriceRecord[]
   listings          Listing[]
   sales             Sale[]
+  expenses          VehicleExpense[]
+  repairOrders      RepairOrder[]
 
-  @@index([organizationId, status])
   @@unique([organizationId, vin])
   @@unique([organizationId, listingUrl])
+  @@index([organizationId, status])
 }
 
 model Deal {
-  id              String      @id @default(cuid())
+  id              String       @id @default(cuid())
   organizationId  String
   customerId      String
   vehicleId       String?
-  stage           DealStage   @default(NEW)
-  amount          Decimal?    @db.Decimal(12, 2)
+  stage           DealStage    @default(NEW)
+  amount          Decimal?     @db.Decimal(12, 2)
   expectedCloseAt DateTime?
   closedAt        DateTime?
   notes           String?
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
   organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  customer        Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  vehicle         Vehicle?    @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  customer        Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  vehicle         Vehicle?     @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
 
   @@index([organizationId, stage])
   @@index([customerId])
 }
 
 model ListingPost {
-  id              String        @id @default(cuid())
-  organizationId  String
-  vehicleId       String
-  channel         ListingChannel
-  status          ListingStatus @default(DRAFT)
-  externalId      String?
-  title           String
-  description     String
-  price           Decimal?      @db.Decimal(12, 2)
-  errorMessage    String?
-  postedAt        DateTime?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  vehicle         Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  id             String         @id @default(cuid())
+  organizationId String
+  vehicleId      String
+  channel        ListingChannel
+  status         ListingStatus  @default(DRAFT)
+  externalId     String?
+  title          String
+  description    String
+  price          Decimal?       @db.Decimal(12, 2)
+  errorMessage   String?
+  postedAt       DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  vehicle        Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, channel, status])
   @@index([vehicleId])
 }
 
 model AuctionListing {
-  id              String        @id @default(cuid())
-  organizationId  String
-  source          AuctionSource
-  lotNumber       String
-  vin             String
-  year            Int?
-  make            String?
-  model           String?
-  title           String?
-  currentBid      Decimal?      @db.Decimal(12, 2)
-  buyNowPrice     Decimal?      @db.Decimal(12, 2)
-  saleDate        DateTime?
-  rawPayload      Json?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  id             String        @id @default(cuid())
+  organizationId String
+  source         AuctionSource
+  lotNumber      String
+  vin            String
+  year           Int?
+  make           String?
+  model          String?
+  title          String?
+  currentBid     Decimal?      @db.Decimal(12, 2)
+  buyNowPrice    Decimal?      @db.Decimal(12, 2)
+  saleDate       DateTime?
+  rawPayload     Json?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([source, lotNumber])
   @@index([organizationId, source, createdAt])
@@ -474,7 +486,7 @@ model EmailVerificationToken {
 // ---------------------------------------------------------------------
 
 model Customer {
-  id             String   @id @default(cuid())
+  id             String         @id @default(cuid())
   organizationId String
   firstName      String
   lastName       String
@@ -482,8 +494,8 @@ model Customer {
   phone          String?
   notes          String?
   status         CustomerStatus @default(LEAD)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
 
   organization   Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   deals          Deal[]
@@ -493,6 +505,7 @@ model Customer {
   communications CommunicationLogEntry[]
   appointments   Appointment[]
   sales          Sale[]
+  repairOrders   RepairOrder[]
 
   @@index([organizationId, status])
 }
@@ -669,6 +682,14 @@ model Sale {
   saleDate          DateTime?
   status            SaleStatus @default(PENDING)
   deliveryChecklist Json?
+  saleType          String     @default("CASH")
+  taxRate           Decimal    @default(0) @db.Decimal(6, 3)
+  taxAmount         Decimal    @default(0) @db.Decimal(12, 2)
+  titleFees         Decimal    @default(0) @db.Decimal(12, 2)
+  docFee            Decimal    @default(0) @db.Decimal(12, 2)
+  downPayment       Decimal    @default(0) @db.Decimal(12, 2)
+  addOns            Json?
+  terms             Json?
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
@@ -678,6 +699,7 @@ model Sale {
   tradeIns              TradeInVehicle[]
   financingApplications FinancingApplication[]
   documents             SaleDocument[]
+  loan                  DealerLoan?
 
   @@index([organizationId, status])
   @@index([vehicleId])
@@ -849,13 +871,13 @@ model ApiKey {
 // ---------------------------------------------------------------------
 
 model Notification {
-  id             String           @id @default(cuid())
+  id             String              @id @default(cuid())
   organizationId String
   userId         String?
   actorUserId    String?
   channel        NotificationChannel @default(IN_APP)
   status         NotificationStatus  @default(PENDING)
-  type           NotificationType @default(INFO)
+  type           NotificationType    @default(INFO)
   title          String
   message        String?
   body           String?
@@ -863,8 +885,8 @@ model Notification {
   metadata       Json?
   readAt         DateTime?
   sentAt         DateTime?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -948,4 +970,134 @@ model SuperAdminAuditLog {
 
   @@index([createdAt])
   @@index([actorUserId])
+}
+
+// ---- DMS -------------------------------------------------------------
+
+/// Money spent on one car after buying it (transport, fees, parts, paint...).
+model VehicleExpense {
+  id             String       @id @default(cuid())
+  organizationId String
+  vehicleId      String
+  repairOrderId  String?      @unique
+  category       String
+  vendor         String?
+  amount         Decimal      @db.Decimal(12, 2)
+  spentAt        DateTime
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  vehicle        Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, vehicleId])
+}
+
+/// In-house ("buy here pay here") loan carried by the dealership.
+model DealerLoan {
+  id              String        @id @default(cuid())
+  organizationId  String
+  saleId          String        @unique
+  principal       Decimal       @db.Decimal(12, 2)
+  apr             Decimal       @db.Decimal(6, 3)
+  frequency       String
+  paymentCount    Int
+  paymentAmount   Decimal       @db.Decimal(12, 2)
+  firstDueAt      DateTime
+  balance         Decimal       @db.Decimal(12, 2)
+  accruedInterest Decimal       @default(0) @db.Decimal(12, 2)
+  accruedThrough  DateTime
+  status          String        @default("ACTIVE")
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sale            Sale          @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  payments        LoanPayment[]
+
+  @@index([organizationId, status])
+}
+
+model LoanPayment {
+  id                  String     @id @default(cuid())
+  loanId              String
+  amount              Decimal    @db.Decimal(12, 2)
+  interestPortion     Decimal    @db.Decimal(12, 2)
+  principalPortion    Decimal    @db.Decimal(12, 2)
+  balanceAfter        Decimal    @db.Decimal(12, 2)
+  method              String
+  paidAt              DateTime
+  priorAccrued        Decimal    @db.Decimal(12, 2)
+  priorAccruedThrough DateTime
+  createdAt           DateTime   @default(now())
+  loan                DealerLoan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+
+  @@index([loanId, paidAt])
+}
+
+/// Overhead and other income not tied to a car (rent, ads, insurance...).
+model LedgerEntry {
+  id             String       @id @default(cuid())
+  organizationId String
+  kind           String
+  category       String
+  description    String?
+  amount         Decimal      @db.Decimal(12, 2)
+  occurredAt     DateTime
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, occurredAt])
+}
+
+model RepairOrder {
+  id             String            @id @default(cuid())
+  organizationId String
+  number         Int
+  customerId     String?
+  vehicleId      String?
+  vehicleLabel   String?
+  complaint      String
+  status         String            @default("OPEN")
+  taxRate        Decimal           @default(0) @db.Decimal(6, 3)
+  promisedAt     DateTime?
+  closedAt       DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  vehicle        Vehicle?          @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  lines          RepairOrderLine[]
+
+  @@unique([organizationId, number])
+}
+
+model RepairOrderLine {
+  id            String      @id @default(cuid())
+  repairOrderId String
+  kind          String
+  description   String
+  quantity      Decimal     @db.Decimal(10, 2)
+  unitPrice     Decimal     @db.Decimal(12, 2)
+  unitCost      Decimal     @default(0) @db.Decimal(12, 2)
+  partId        String?
+  createdAt     DateTime    @default(now())
+  repairOrder   RepairOrder @relation(fields: [repairOrderId], references: [id], onDelete: Cascade)
+  part          Part?       @relation(fields: [partId], references: [id], onDelete: SetNull)
+
+  @@index([repairOrderId])
+}
+
+model Part {
+  id             String            @id @default(cuid())
+  organizationId String
+  partNumber     String
+  name           String
+  quantity       Int               @default(0)
+  reorderAt      Int               @default(0)
+  unitCost       Decimal           @default(0) @db.Decimal(12, 2)
+  unitPrice      Decimal           @default(0) @db.Decimal(12, 2)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lines          RepairOrderLine[]
+
+  @@unique([organizationId, partNumber])
 }
