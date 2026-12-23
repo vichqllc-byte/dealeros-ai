@@ -61,13 +61,13 @@ export async function generateSaleDocumentPdfBytes(organizationId: string, saleI
   const document = await db.saleDocument.findFirst({ where: { id: documentId, saleId } });
   if (!document) throw new AppError('Sale document not found', 404, 'NOT_FOUND');
 
-  const vehicleLabel = [sale.vehicle.year, sale.vehicle.make, sale.vehicle.model].filter(Boolean).join(' ') || sale.vehicle.vin;
+  const vehicleLabel = [sale.vehicle.year, sale.vehicle.make, sale.vehicle.model].filter(Boolean).join(' ') || sale.vehicle.vin || 'Vehicle';
   const checklist = buildDeliveryChecklist(sale.deliveryChecklist as Array<{ id: string; label: string; completed: boolean }> | null);
 
   const pdfBytes = await generateSaleDocumentPdf({
     documentType: document.type,
     vehicleLabel,
-    vin: sale.vehicle.vin,
+    vin: sale.vehicle.vin ?? 'not recorded',
     customerName: `${sale.customer.firstName} ${sale.customer.lastName}`,
     salePrice: Number(sale.salePrice),
     saleDate: sale.saleDate,

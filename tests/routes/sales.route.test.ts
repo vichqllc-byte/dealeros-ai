@@ -15,7 +15,7 @@ describeForRouteTests('sales domain', () => {
     await testDb.$disconnect();
   });
 
-  let vehicleA: { id: string; vin: string };
+  let vehicleA: { id: string; vin: string | null };
   let customerA: { id: string };
 
   beforeEach(async () => {

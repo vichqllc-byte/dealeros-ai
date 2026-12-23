@@ -19,6 +19,8 @@ export async function getVehicleHistoryReport(organizationId: string, vehicleId:
   const vehicle = await db.vehicle.findFirst({ where: { id: vehicleId, organizationId } });
   if (!vehicle) throw new AppError('Vehicle not found', 404, 'NOT_FOUND');
 
+  if (!vehicle.vin) throw new AppError('Add the VIN to this vehicle first', 422, 'VIN_REQUIRED');
+
   const priorAnalyses = await db.vinAnalysis.findMany({
     where: { vehicleId: vehicle.id },
     orderBy: { createdAt: 'asc' },

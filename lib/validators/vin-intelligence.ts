@@ -18,5 +18,12 @@ export const analyzeVinSchema = z.object({
   transportCost: z.number().nonnegative().optional(),
   auctionFees: z.number().nonnegative().optional(),
   taxesCost: z.number().nonnegative().optional(),
-  demandScore: z.number().min(0).max(1).optional()
+  demandScore: z.number().min(0).max(1).optional(),
+  deal: z.object({
+    price: z.number().nonnegative().optional(),
+    resalePrice: z.number().positive().optional(),
+    repairCost: z.number().nonnegative().optional(),
+    runAndDrive: z.boolean().optional(),
+    insuranceSeller: z.boolean().optional()
+  }).optional()
 });

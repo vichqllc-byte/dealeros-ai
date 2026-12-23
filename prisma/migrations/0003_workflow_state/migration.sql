@@ -1,1 +1,0 @@
--- No-op migration: workflowState columns are now created in 0001_init.

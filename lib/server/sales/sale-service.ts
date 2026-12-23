@@ -47,7 +47,10 @@ export async function updateSaleForOrg(organizationId: string, actorUserId: stri
   const existing = await db.sale.findFirst({ where: { id, organizationId }, include: { vehicle: true } });
   if (!existing) throw new AppError('Sale not found', 404, 'NOT_FOUND');
 
-  const { count } = await db.sale.updateMany({ where: { id, organizationId }, data: input });
+  // Days-to-sell and turn-rate reports need a date on every finished sale.
+  const completing = input.status === 'COMPLETED' && existing.status !== 'COMPLETED';
+  const data = completing && !input.saleDate && !existing.saleDate ? { ...input, saleDate: new Date() } : input;
+  const { count } = await db.sale.updateMany({ where: { id, organizationId }, data });
   if (count === 0) throw new AppError('Sale not found', 404, 'NOT_FOUND');
   const sale = await db.sale.findFirstOrThrow({ where: { id, organizationId } });
 

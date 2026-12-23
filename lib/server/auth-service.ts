@@ -331,3 +331,22 @@ export async function resetPassword(rawToken: string, newPassword: string) {
 
   return { ok: true };
 }
+
+/** Changes the signed-in user's password and signs out every other device. */
+export async function changePassword(
+  session: { userId: string; organizationId: string; sessionId: string },
+  currentPassword: string,
+  newPassword: string
+) {
+  const user = await db.user.findUnique({ where: { id: session.userId } });
+  if (!user || !(await verifyPassword(user.passwordHash, currentPassword))) {
+    throw new AppError('Your current password is not right', 422, 'INVALID_CREDENTIALS');
+  }
+  const check = isPasswordAllowed(newPassword, user.email);
+  if (!check.ok) throw new AppError(check.reason, 422, 'VALIDATION_ERROR');
+
+  await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(newPassword) } });
+  await db.session.updateMany({ where: { userId: user.id, revokedAt: null, id: { not: session.sessionId } }, data: { revokedAt: new Date() } });
+  await writeAuditLog({ organizationId: session.organizationId, actorUserId: user.id, action: 'password_change', entityType: 'user', entityId: user.id });
+  return { success: true };
+}

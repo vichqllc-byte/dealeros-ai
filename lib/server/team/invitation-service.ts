@@ -50,11 +50,12 @@ export async function inviteMemberToOrg(organizationId: string, actorUserId: str
     summary: `Invited ${email} as ${input.role}`
   });
 
-  return invitation;
+  const { tokenHash: _tokenHash, ...safeInvitation } = invitation;
+  return { ...safeInvitation, inviteUrl };
 }
 
 export async function listInvitationsForOrg(organizationId: string) {
-  return db.invitation.findMany({ where: { organizationId }, orderBy: { createdAt: 'desc' } });
+  return db.invitation.findMany({ where: { organizationId }, select: { id: true, email: true, role: true, status: true, expiresAt: true, createdAt: true }, orderBy: { createdAt: 'desc' } });
 }
 
 export async function revokeInvitationForOrg(organizationId: string, actorUserId: string, id: string) {

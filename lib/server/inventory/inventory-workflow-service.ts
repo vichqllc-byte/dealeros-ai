@@ -1,9 +1,15 @@
 import { db } from '@/lib/db/client';
 import { writeAuditLog } from '@/lib/audit/write-audit-log';
 import { writeActivityLog } from '@/lib/activity/write-activity-log';
+import { STAGE_LABEL } from '@/lib/format';
 import { AppError } from '@/lib/api/responses';
 
 const STAGE_ORDER = ['ACQUISITION', 'PURCHASE', 'INSPECTION', 'RECONDITIONING', 'PRICING', 'PUBLISHING', 'SOLD'] as const;
+const STATUS_FOR_STAGE: Partial<Record<(typeof STAGE_ORDER)[number], 'PURCHASED' | 'RECONDITIONING' | 'SOLD'>> = {
+  PURCHASE: 'PURCHASED',
+  RECONDITIONING: 'RECONDITIONING',
+  SOLD: 'SOLD'
+};
 export type InventoryStage = (typeof STAGE_ORDER)[number];
 
 /** Forward transitions must follow the pipeline in order (no skipping a
@@ -39,7 +45,7 @@ export async function transitionVehicleStage(
     );
   }
 
-  const { count } = await db.vehicle.updateMany({ where: { id: vehicleId, organizationId }, data: { inventoryStage: toStage } });
+  const { count } = await db.vehicle.updateMany({ where: { id: vehicleId, organizationId }, data: { inventoryStage: toStage, ...(STATUS_FOR_STAGE[toStage] ? { status: STATUS_FOR_STAGE[toStage] } : {}) } });
   if (count === 0) throw new AppError('Vehicle not found', 404, 'NOT_FOUND');
 
   await writeAuditLog({
@@ -48,7 +54,7 @@ export async function transitionVehicleStage(
   });
   await writeActivityLog({
     organizationId, actorUserId, entityType: 'vehicle', entityId: vehicleId, type: 'vehicle.stage_changed',
-    summary: `Vehicle ${vehicle.vin} moved from ${vehicle.inventoryStage} to ${toStage}`
+    summary: `${[vehicle.year, vehicle.make, vehicle.model].filter(Boolean).join(' ') || vehicle.vin || 'Vehicle'} moved to ${STAGE_LABEL[toStage].toLowerCase()}`
   });
 
   return db.vehicle.findFirstOrThrow({ where: { id: vehicleId, organizationId } });

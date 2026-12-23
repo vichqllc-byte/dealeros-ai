@@ -43,6 +43,11 @@ npm run test                 # full Vitest suite (skips DB-backed tests if no DB
 
 Or run the whole pipeline in one shot: `npm run test:routes:pipeline`.
 
+## End-to-end test
+
+With the app running against a disposable database: `npx playwright test`
+(set `E2E_BASE_URL` to point it somewhere other than localhost:3000).
+
 ## Quality gate
 
 ```bash

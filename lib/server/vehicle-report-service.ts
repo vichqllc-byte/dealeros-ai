@@ -24,6 +24,7 @@ export async function generateVehicleIntelligenceReport(
 ) {
   const vehicle = await db.vehicle.findFirst({ where: { id: vehicleId, organizationId } });
   if (!vehicle) throw new AppError('Vehicle not found', 404, 'NOT_FOUND');
+  if (!vehicle.vin) throw new AppError('Add the VIN to this vehicle first', 422, 'VIN_REQUIRED');
   if (vehicle.mileage == null) throw new AppError('Vehicle mileage is required before generating a report', 422, 'VALIDATION_ERROR');
 
   const history = await getVehicleHistoryReport(organizationId, vehicleId);

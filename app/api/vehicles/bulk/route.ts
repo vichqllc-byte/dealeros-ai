@@ -1,16 +1,21 @@
+import { requireCsrfToken } from '@/lib/security/guards';
 import { requireRoutePermission } from '@/lib/server/route-auth';
 import { db } from '@/lib/db/client';
 import { bulkVehicleUpsertSchema } from '@/lib/validators/bulk-vehicle';
-import { handleRouteError, ok } from '@/lib/api/responses';
+import { AppError, handleRouteError, ok } from '@/lib/api/responses';
 
 export async function POST(request: Request) {
   try {
     const auth = await requireRoutePermission('vehicles.write');
+    requireCsrfToken(request);
     const body = await request.json();
     const input = bulkVehicleUpsertSchema.parse(body);
 
-    const results = await Promise.all(input.items.map((item) => db.vehicle.upsert({
-      where: { vin: item.vin },
+    const items = input.items.filter((item): item is typeof item & { vin: string } => !!item.vin);
+    if (items.length !== input.items.length) throw new AppError('Every row needs a VIN', 422, 'VALIDATION_ERROR');
+
+    const results = await Promise.all(items.map((item) => db.vehicle.upsert({
+      where: { organizationId_vin: { organizationId: auth.session.organizationId, vin: item.vin } },
       update: {
         year: item.year,
         make: item.make,

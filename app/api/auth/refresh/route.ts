@@ -5,7 +5,7 @@ import { REFRESH_TOKEN_COOKIE, setAuthCookies, getCookieFromRequest } from '@/li
 
 export async function POST(request: Request) {
   try {
-    enforceRateLimit(request, 'auth:refresh', 30, 60 * 60);
+    enforceRateLimit(request, 'auth:refresh', 300, 60 * 60);
     requireCsrfToken(request);
 
     const refreshToken = getCookieFromRequest(request, REFRESH_TOKEN_COOKIE);

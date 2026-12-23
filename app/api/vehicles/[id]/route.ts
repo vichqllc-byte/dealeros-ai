@@ -1,7 +1,16 @@
 import { requireRoutePermission } from '@/lib/server/route-auth';
-import { deleteVehicleForOrg, updateVehicleForOrg } from '@/lib/server/vehicle-service';
+import { deleteVehicleForOrg, getVehicleForOrg, updateVehicleForOrg } from '@/lib/server/vehicle-service';
 import { handleRouteError, ok } from '@/lib/api/responses';
 import { requireCsrfToken } from '@/lib/security/guards';
+
+export async function GET(_request: Request, { params }: { params: { id: string } }) {
+  try {
+    const auth = await requireRoutePermission('vehicles.read');
+    return ok(await getVehicleForOrg(auth.session.organizationId, params.id));
+  } catch (error) {
+    return handleRouteError(error);
+  }
+}
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {

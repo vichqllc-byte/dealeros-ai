@@ -1,10 +1,12 @@
 import './globals.css';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 
 export const metadata: Metadata = {
-  title: 'DealersOS',
-  description: 'Production scaffold for DealersOS AI'
+  title: { default: 'DealerOS AI', template: '%s | DealerOS AI' },
+  description: 'Know your max bid before you raise your hand. Buying, inventory, customers and sales for independent car dealers.'
 };
+
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#131417' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

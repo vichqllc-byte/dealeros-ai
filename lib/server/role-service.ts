@@ -5,7 +5,7 @@ import { AppError } from '@/lib/api/responses';
 export async function listMembershipsForOrg(organizationId: string) {
   return db.membership.findMany({
     where: { organizationId },
-    include: { user: true, organization: true },
+    include: { user: { select: { id: true, email: true, firstName: true, lastName: true } }, organization: { select: { id: true, name: true } } },
     orderBy: { createdAt: 'asc' }
   });
 }
@@ -18,6 +18,6 @@ export async function updateMembershipRoleForOrg(organizationId: string, members
   return db.membership.update({
     where: { id: membershipId },
     data: { role: input.role },
-    include: { user: true, organization: true }
+    include: { user: { select: { id: true, email: true, firstName: true, lastName: true } }, organization: { select: { id: true, name: true } } }
   });
 }

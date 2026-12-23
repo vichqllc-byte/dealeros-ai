@@ -11,9 +11,17 @@ const VIN_REGEX = /\b[A-HJ-NPR-Z0-9]{17}\b/i;
 const LOT_NUMBER_REGEX = /\b\d{6,12}\b/;
 
 const auctionUrlFlowSchema = z.object({
-  listingUrl: z.string().trim().url(),
-  mileage: z.number().int().nonnegative().optional()
-});
+  listingUrl: z.string().trim().url().optional(),
+  vin: z.string().trim().toUpperCase().length(17).optional(),
+  mileage: z.number().int().nonnegative().optional(),
+  price: z.number().nonnegative().optional(),
+  resalePrice: z.number().positive().optional(),
+  repairCost: z.number().nonnegative().optional(),
+  transportCost: z.number().nonnegative().optional(),
+  auctionFees: z.number().nonnegative().optional(),
+  runAndDrive: z.boolean().optional(),
+  insuranceSeller: z.boolean().optional()
+}).refine((input) => input.listingUrl || input.vin, { path: ['vin'], message: 'Enter a VIN or an auction link' });
 
 function normalizeVehicleString(value: string | undefined) {
   const trimmed = value?.trim();
@@ -114,6 +122,21 @@ export async function listVehiclesForOrg(organizationId: string) {
   });
 }
 
+export async function getVehicleForOrg(organizationId: string, id: string) {
+  const vehicle = await db.vehicle.findFirst({
+    where: { id, organizationId },
+    include: {
+      vinAnalyses: { orderBy: { createdAt: 'desc' }, take: 10 },
+      inspectionReports: { orderBy: { createdAt: 'desc' } },
+      priceRecords: { orderBy: { createdAt: 'desc' } },
+      listings: { orderBy: { createdAt: 'desc' } },
+      sales: { orderBy: { createdAt: 'desc' }, include: { customer: true } }
+    }
+  });
+  if (!vehicle) throw new AppError('Vehicle not found', 404, 'NOT_FOUND');
+  return vehicle;
+}
+
 export async function createVehicleForOrg(organizationId: string, actorUserId: string, payload: unknown) {
   const input = createVehicleSchema.parse(payload);
   const listingUrl = normalizeListingUrl(input.listingUrl);
@@ -140,6 +163,8 @@ export async function createVehicleForOrg(organizationId: string, actorUserId: s
       model: normalizeVehicleString(input.model) ?? enriched?.model,
       trim: normalizeVehicleString(input.trim),
       mileage: input.mileage,
+      acquisitionCost: input.acquisitionCost,
+      acquisitionSource: input.acquisitionSource ?? auctionSource,
       workflowState: input.workflowState
     }
   });
@@ -176,6 +201,8 @@ export async function updateVehicleForOrg(organizationId: string, actorUserId: s
     ...(input.model !== undefined ? { model: normalizeVehicleString(input.model) } : {}),
     ...(input.trim !== undefined ? { trim: normalizeVehicleString(input.trim) } : {}),
     ...(input.mileage !== undefined ? { mileage: input.mileage } : {}),
+    ...(input.acquisitionCost !== undefined ? { acquisitionCost: input.acquisitionCost } : {}),
+    ...(input.acquisitionSource !== undefined ? { acquisitionSource: input.acquisitionSource } : {}),
     ...(input.workflowState !== undefined ? { workflowState: input.workflowState } : {})
   };
 
@@ -208,7 +235,7 @@ export async function runAuctionUrlVehicleFlowForOrg(organizationId: string, act
   const input = auctionUrlFlowSchema.parse(payload);
   const listingUrl = normalizeListingUrl(input.listingUrl);
   const fallbackSource = extractAuctionSource(listingUrl);
-  const fallbackVin = extractVinFromListingUrl(listingUrl);
+  const fallbackVin = input.vin ?? extractVinFromListingUrl(listingUrl);
 
   let vehicle = await db.vehicle.findFirst({
     where: {
@@ -222,7 +249,10 @@ export async function runAuctionUrlVehicleFlowForOrg(organizationId: string, act
 
   const usedExistingVehicle = !!vehicle;
   if (!vehicle) {
-    vehicle = await createVehicleForOrg(organizationId, actorUserId, { listingUrl });
+    vehicle = await createVehicleForOrg(organizationId, actorUserId, { listingUrl, vin: fallbackVin, mileage: input.mileage });
+  } else if (!vehicle.vin && fallbackVin) {
+    // The link was saved earlier without a VIN and the dealer has now supplied it.
+    vehicle = await updateVehicleForOrg(organizationId, actorUserId, vehicle.id, { vin: fallbackVin });
   }
 
   if (!vehicle.vin) {
@@ -234,11 +264,24 @@ export async function runAuctionUrlVehicleFlowForOrg(organizationId: string, act
     };
   }
 
-  const mileage = input.mileage ?? vehicle.mileage ?? 0;
-  const { analysis, report } = await analyzeVehicleVin(organizationId, actorUserId, {
+  const mileage = input.mileage ?? vehicle.mileage;
+  if (mileage == null) {
+    throw new AppError('Enter the mileage. The value and max bid depend on it.', 422, 'MILEAGE_REQUIRED');
+  }
+  const { analysis, report, deal } = await analyzeVehicleVin(organizationId, actorUserId, {
     vehicleId: vehicle.id,
     vin: vehicle.vin,
-    mileage
+    mileage,
+    acquisitionCost: input.price,
+    transportCost: input.transportCost,
+    auctionFees: input.auctionFees,
+    deal: {
+      price: input.price,
+      resalePrice: input.resalePrice,
+      repairCost: input.repairCost,
+      runAndDrive: input.runAndDrive,
+      insuranceSeller: input.insuranceSeller
+    }
   });
 
   return {
@@ -250,6 +293,7 @@ export async function runAuctionUrlVehicleFlowForOrg(organizationId: string, act
       auctionSource: vehicle.auctionSource ?? fallbackSource
     },
     analysis,
-    report
+    report,
+    deal
   };
 }

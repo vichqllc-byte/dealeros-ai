@@ -148,7 +148,7 @@ describeForRouteTests('superadmin console routes', () => {
 
       useSession(authMocks.dealer);
       const { GET: getVehicles } = await import('../../app/api/vehicles/route');
-      const blocked = await getVehicles();
+      const blocked = await getVehicles(jsonRequest('GET'));
       expect(blocked.status).toBe(503);
 
       useSession({ userId: 'user-superadmin', organizationId: 'org-a', role: 'DEALER_BUYER', email: 'ops@test.com', sessionId: 'session-superadmin' });
