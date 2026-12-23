@@ -41,7 +41,7 @@ export default async function DealerPage() {
       .filter((a: (typeof analysesWithNumbers)[number]) => a.repairEstimate != null && a.repairEstimate > 0)
       .map((a: (typeof analysesWithNumbers)[number]) => ({
         id: a.id,
-        title: `${a.vehicle.vin} repair estimate`,
+        title: `${a.vehicle.vin ?? 'No VIN'} repair estimate`,
         severity: toDamageSeverity(a.repairEstimate!),
         estimate: a.repairEstimate,
         confidence: a.confidenceScore ?? 0.7
@@ -51,7 +51,7 @@ export default async function DealerPage() {
       .filter((a: (typeof analysesWithNumbers)[number]) => a.retailValue != null)
       .map((a: (typeof analysesWithNumbers)[number]) => ({
         id: a.id,
-        title: a.vehicle.vin,
+        title: a.vehicle.vin ?? 'No VIN',
         purchasePrice: a.wholesaleValue ?? 0,
         repairEstimate: a.repairEstimate ?? 0,
         transportCost: a.transportEstimate ?? 0,
@@ -75,7 +75,7 @@ export default async function DealerPage() {
     const pricingItems = analysesWithNumbers
       .filter((a: (typeof analysesWithNumbers)[number]) => a.retailValue != null)
       .map((a: (typeof analysesWithNumbers)[number]) => ({
-        title: a.vehicle.vin,
+        title: a.vehicle.vin ?? 'No VIN',
         retailPrice: a.retailValue!,
         repairCost: a.repairEstimate ?? 0,
         transportCost: a.transportEstimate ?? 0,
@@ -87,7 +87,7 @@ export default async function DealerPage() {
       ? reconditioningService.buildPlan({
           mileageMiles: reconditioningVehicle.mileage ?? 0,
           decoded: {
-            vin: reconditioningVehicle.vin,
+            vin: reconditioningVehicle.vin ?? '',
             make: reconditioningVehicle.make,
             model: reconditioningVehicle.model,
             modelYear: reconditioningVehicle.year,
@@ -133,7 +133,7 @@ export default async function DealerPage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <VinIntelligencePanel items={data.recentVehicles.map((vehicle: (typeof data.recentVehicles)[number]) => ({ vin: vehicle.vin, mileage: vehicle.mileage, status: vehicle.status }))} />
+            <VinIntelligencePanel items={data.recentVehicles.map((vehicle: (typeof data.recentVehicles)[number]) => ({ vin: vehicle.vin ?? 'No VIN', mileage: vehicle.mileage, status: vehicle.status, analysisRecommendation: vehicle.vinAnalyses[0]?.recommendation ?? null }))} />
             <DamageAnalysisPanel items={damageItems} />
           </div>
 

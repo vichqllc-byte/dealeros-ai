@@ -47,7 +47,7 @@ describeForRouteTests('vehicle routes', () => {
   it('GET returns org-scoped vehicles for dealer', async () => {
     useSession(authMocks.dealer);
     const { GET } = await import('../../app/api/vehicles/route');
-    const res = await GET();
+    const res = await GET(new Request('http://localhost/api/vehicles'));
     const body = await jsonBody(res);
     expect(res.status).toBe(200);
     expect(body.data).toHaveLength(1);
@@ -86,7 +86,7 @@ describeForRouteTests('vehicle routes', () => {
   it('rejects unauthenticated access', async () => {
     useSession(null);
     const { GET } = await import('../../app/api/vehicles/route');
-    const res = await GET();
+    const res = await GET(new Request('http://localhost/api/vehicles'));
     expect(res.status).toBe(401);
   });
 

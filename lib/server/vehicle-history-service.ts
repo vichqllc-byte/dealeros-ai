@@ -35,5 +35,7 @@ export async function getVehicleHistoryReport(organizationId: string, vehicleId:
   const providers = createDefaultVehicleHistoryProviders(internalProvider);
   const service = new VehicleHistoryService(providers);
 
+  if (!vehicle.vin) throw new AppError('Add a VIN to this vehicle to see its history', 400, 'VIN_REQUIRED');
+
   return service.buildReport({ vin: vehicle.vin, make: vehicle.make, model: vehicle.model, modelYear: vehicle.year });
 }

@@ -48,7 +48,7 @@ export default async function HomePage() {
       vehicles={vehicles.map((v: (typeof vehicles)[number]) => ({ id: v.id, vin: v.vin, make: v.make, model: v.model, year: v.year, status: v.status }))}
       customers={customers.map((c: (typeof customers)[number]) => ({ id: c.id, firstName: c.firstName, lastName: c.lastName, email: c.email, status: c.status }))}
       deals={deals.map((d: (typeof deals)[number]) => ({ id: d.id, stage: d.stage, amount: d.amount ? Number(d.amount) : null, customerName: `${d.customer.firstName} ${d.customer.lastName}`, vehicleVin: d.vehicle?.vin ?? null }))}
-      notifications={notifications.map((n: (typeof notifications)[number]) => ({ id: n.id, title: n.title, message: n.message, status: n.status }))}
+      notifications={notifications.map((n: (typeof notifications)[number]) => ({ id: n.id, title: n.title, message: n.message ?? '', status: n.status }))}
       analytics={analytics}
       canManageRoles={hasPermission(session.role, 'roles.manage')}
       roleOptions={memberships.map((m: (typeof memberships)[number]) => ({ id: m.id, label: `${m.user.firstName} ${m.user.lastName} (${m.user.email})`, role: m.role }))}

@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { buildVinIntelligenceInsights, type VinIntelligenceInsight } from '@/lib/ai/vin-intelligence';
 
 type VinIntelligencePanelProps = {
-  items: Array<{ vin: string; mileage?: number | null; status?: string | null }>;
+  items: Array<{ vin: string; mileage?: number | null; status?: string | null; analysisRecommendation?: string | null }>;
 };
 
 export function VinIntelligencePanel({ items }: VinIntelligencePanelProps) {
@@ -17,13 +17,13 @@ export function VinIntelligencePanel({ items }: VinIntelligencePanelProps) {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="text-lg font-semibold">VIN Intelligence</h3>
-          <p className="text-sm text-neutral-600">AI-driven acquisition signal scoring for your current inventory.</p>
+          <p className="text-sm text-neutral-600">Latest saved recommendation for each vehicle.</p>
         </div>
-        <Badge>{result.total} reviewed</Badge>
+        <Badge>{result.insights.filter((i) => i.recommendation !== 'NEEDS DATA').length} analyzed</Badge>
       </div>
       <div className="grid gap-3">
-        {result.insights.map((insight) => (
-          <div key={insight.vin} className="rounded-xl border border-border p-3">
+        {result.insights.map((insight, index) => (
+          <div key={`${insight.vin}-${index}`} className="rounded-xl border border-border p-3">
             <div className="flex items-center justify-between gap-2">
               <div className="font-medium">{insight.vin}</div>
               <Badge>{insight.recommendation}</Badge>

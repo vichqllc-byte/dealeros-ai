@@ -9,7 +9,7 @@ const protectedPrefixes = [
   '/api/vehicles', '/api/vin-analyses', '/api/crm', '/api/inventory', '/api/sales', '/api/copilot', '/api/analytics',
   '/api/billing', '/api/team', '/api/account', '/api/superadmin'
 ];
-const publicPaths = ['/', '/api/health', '/api/health/live', '/api/health/ready'];
+const publicPaths = ['/api/health'];
 
 function authErrorResponse(message: string, status = 401) {
   return NextResponse.json({ ok: false, error: { code: 'AUTH_ERROR', message } }, { status });
@@ -25,7 +25,7 @@ function authErrorResponse(message: string, status = 401) {
  */
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  if (pathname === '/' || publicPaths.some((prefix) => pathname.startsWith(prefix))) {
+  if (pathname === '/' || publicPaths.some((path) => pathname === path || pathname.startsWith(`${path}/`))) {
     return NextResponse.next();
   }
 

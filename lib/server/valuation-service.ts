@@ -20,7 +20,7 @@ export async function getVehicleValuationForOrg(organizationId: string, vehicleI
   const auction = buildAuctionCalculatorResults([
     {
       id: vehicle.id,
-      title: `${vehicle.year ?? ''} ${vehicle.make ?? ''} ${vehicle.model ?? ''}`.trim() || vehicle.vin,
+      title: `${vehicle.year ?? ''} ${vehicle.make ?? ''} ${vehicle.model ?? ''}`.trim() || vehicle.vin || 'Vehicle',
       purchasePrice,
       repairEstimate,
       transportCost,

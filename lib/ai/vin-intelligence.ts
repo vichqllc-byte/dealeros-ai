@@ -1,9 +1,8 @@
 export type VinIntelligenceInsight = {
   vin: string;
   summary: string;
-  confidence: number;
   flags: string[];
-  recommendation: 'BUY' | 'NEGOTIATE' | 'WAIT' | 'PASS';
+  recommendation: 'BUY' | 'NEGOTIATE' | 'WAIT' | 'PASS' | 'NEEDS DATA';
 };
 
 export type VinIntelligenceResult = {
@@ -11,7 +10,7 @@ export type VinIntelligenceResult = {
   total: number;
 };
 
-export function buildVinIntelligenceInsights(items: Array<{ vin?: string | null; mileage?: number | null; status?: string | null }>): VinIntelligenceResult {
+export function buildVinIntelligenceInsights(items: Array<{ vin?: string | null; mileage?: number | null; status?: string | null; analysisRecommendation?: string | null }>): VinIntelligenceResult {
   const insights = items.map((item) => {
     const vin = item.vin ?? 'UNKNOWN';
     const mileage = item.mileage ?? 0;
@@ -23,15 +22,19 @@ export function buildVinIntelligenceInsights(items: Array<{ vin?: string | null;
       item.status === 'RECONDITIONING' ? 'Reconditioning needed' : null
     ].filter(Boolean) as string[];
 
-    let recommendation: VinIntelligenceInsight['recommendation'] = 'WAIT';
+    // Never infer BUY from missing problems: a purchase signal must come from a
+    // saved analysis. A vehicle nobody has analyzed has no recommendation yet.
+    const analyzed = item.analysisRecommendation;
+    let recommendation: VinIntelligenceInsight['recommendation'] = 'NEEDS DATA';
     if (isPass) recommendation = 'PASS';
-    else if (flags.length === 0) recommendation = 'BUY';
-    else if (flags.some((flag) => flag.includes('High'))) recommendation = 'NEGOTIATE';
+    else if (analyzed === 'BUY' || analyzed === 'NEGOTIATE' || analyzed === 'WAIT' || analyzed === 'PASS') recommendation = analyzed;
+    if (recommendation === 'BUY' && isHighMileage) recommendation = 'NEGOTIATE';
 
     return {
       vin,
-      summary: `${vin.slice(0, 8)} is ${isHighMileage ? 'a high-mileage' : 'a strong'} candidate for the current queue.`,
-      confidence: Math.min(0.96, 0.72 + (flags.length * 0.08)),
+      summary: recommendation === 'NEEDS DATA'
+        ? 'Not analyzed yet. Add mileage and run an analysis before deciding.'
+        : 'Based on the latest saved analysis. Confirm repairs, auction fees and transport before bidding.',
       flags,
       recommendation
     };

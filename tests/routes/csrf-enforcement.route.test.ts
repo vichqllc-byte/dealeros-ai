@@ -81,7 +81,7 @@ describeForRouteTests('CSRF enforcement on state-changing routes', () => {
 
   it('still allows GET requests (read-only) without a CSRF token', async () => {
     const { GET } = await import('../../app/api/vehicles/route');
-    const res = await GET();
+    const res = await GET(new Request('http://localhost/api/vehicles'));
     expect(res.status).toBe(200);
   });
 });

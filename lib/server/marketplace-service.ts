@@ -15,7 +15,7 @@ export async function createAndPublishListing(organizationId: string, actorUserI
     title: input.title,
     description: input.description,
     price: input.price,
-    vin: vehicle.vin
+    vin: vehicle.vin ?? undefined
   });
 
   const status = providerResult.status === 'POSTED' ? 'POSTED' : 'FAILED';

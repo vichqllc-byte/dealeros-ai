@@ -79,7 +79,7 @@ export function DealerWorkspaceClient({
     repairEstimate: number | null;
     projectedProfit: number | null;
     maximumBid: number | null;
-    buyOrPass: 'BUY' | 'PASS';
+    buyOrPass: 'CHECK COSTS' | 'PASS' | 'NEEDS DATA';
   } | null>(null);
   const [runningAuctionFlow, setRunningAuctionFlow] = useState(false);
   const controlsDisabled = saving || !!deleting;
@@ -230,12 +230,12 @@ export function DealerWorkspaceClient({
           repairEstimate: null,
           projectedProfit: null,
           maximumBid: null,
-          buyOrPass: 'PASS'
+          buyOrPass: 'NEEDS DATA'
         });
         setToast({ title: 'Vehicle created', description: 'VIN could not be resolved from this URL, so automated analysis is pending.' });
       } else {
         const bidRecommendation = flow.report.auctionBid.value.recommendation;
-        const buyOrPass = bidRecommendation === 'Proceed' ? 'BUY' : bidRecommendation === 'Reconsider' || bidRecommendation === 'Pause' ? 'PASS' : flow.report.recommendation === 'PASS' ? 'PASS' : 'BUY';
+        const buyOrPass = bidRecommendation === 'Proceed' ? 'CHECK COSTS' : bidRecommendation === 'Reconsider' || bidRecommendation === 'Pause' ? 'PASS' : flow.report.recommendation === 'PASS' ? 'PASS' : 'CHECK COSTS';
         setAuctionFlowResult({
           vehicleLabel,
           marketValue: flow.report.valuation.value.value.marketValue,
@@ -298,6 +298,11 @@ export function DealerWorkspaceClient({
               <div className="text-xs uppercase tracking-[0.15em] text-neutral-500">Buy / Pass</div>
               <div className="mt-1 font-semibold">{auctionFlowResult.buyOrPass}</div>
             </div>
+            <p className="sm:col-span-2 lg:col-span-6 text-sm text-neutral-600">
+              {auctionFlowResult.buyOrPass === 'NEEDS DATA'
+                ? 'The VIN could not be read from this link. Add the VIN, year, make, model and mileage to analyze it.'
+                : 'Estimate only. Value is not a live market price, and damage, auction fees and transport are not included. Subtract them before you bid.'}
+            </p>
           </div>
         ) : null}
       </Card>

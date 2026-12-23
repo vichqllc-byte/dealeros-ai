@@ -16,7 +16,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="${vehicleLabel.replace(/[^a-z0-9]+/gi, '-')}-intelligence-report.pdf"`
+        'Content-Disposition': `attachment; filename="${(vehicleLabel ?? 'vehicle').replace(/[^a-z0-9]+/gi, '-')}-intelligence-report.pdf"`
       }
     });
   } catch (error) {

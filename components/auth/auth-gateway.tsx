@@ -110,6 +110,19 @@ export function AuthGateway() {
         setError(body.error?.message ?? 'Registration failed');
         return;
       }
+
+      // Registering does not start a session, so sign in with the same details.
+      const signIn = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: token },
+        body: JSON.stringify({ email: register.email, password: register.password, rememberMe: false })
+      });
+      if (!(await signIn.json()).ok) {
+        setMode('login');
+        setError('Account created. Please sign in.');
+        return;
+      }
       window.location.href = '/dealer';
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Registration failed');
