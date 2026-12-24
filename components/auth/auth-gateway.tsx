@@ -4,188 +4,131 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/auth/password-input';
+import { apiSend, markSignedIn, renewSignIn, signedInAt } from '@/lib/client/api';
 
-const CSRF_COOKIE = 'csrf_token';
-const CSRF_HEADER = 'x-csrf-token';
-
-function readCookie(name: string): string | null {
-  const match = document.cookie
-    .split(';')
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(`${name}=`));
-
-  if (!match) return null;
-  const value = match.slice(name.length + 1);
-  return decodeURIComponent(value);
-}
+type Mode = 'login' | 'register' | 'forgot';
+const homeFor = (role?: string) => (role === 'VENDOR_MANAGER' ? '/vendor' : role === 'DEALER_BUYER' ? '/dealer' : '/dms');
 
 export function AuthGateway() {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<Mode>('login');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [csrfToken, setCsrfToken] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [login, setLogin] = useState({ email: '', password: '', rememberMe: true });
+  const [register, setRegister] = useState({ email: '', password: '', firstName: '', lastName: '', organizationName: '' });
 
-  const [login, setLogin] = useState({ email: '', password: '' });
-  const [register, setRegister] = useState({
-    email: '',
-    password: '',
-    firstName: '',
-    lastName: '',
-    organizationName: ''
-  });
-
-  async function initCsrfToken(): Promise<string | null> {
-    try {
-      await fetch('/api/auth/csrf', {
-        method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store'
-      });
-    } catch {
-      // Surface a friendly auth error on submit instead of throwing here.
-    }
-
-    const tokenFromCookie = readCookie(CSRF_COOKIE);
-    setCsrfToken(tokenFromCookie);
-    return tokenFromCookie;
-  }
-
+  // Coming back after a break: renew quietly instead of asking for the password again.
   useEffect(() => {
-    void initCsrfToken();
+    if (!signedInAt()) return;
+    renewSignIn().then((ok) => { if (ok) window.location.reload(); }).catch(() => {});
   }, []);
 
-  async function submitLogin() {
+  function open(next: Mode) {
+    setMode(next);
+    setError(null);
+    setNotice(null);
+  }
+
+  async function signIn(email: string, password: string, rememberMe: boolean) {
+    const result = await apiSend<{ user: { role: string } }>('/api/auth/login', 'POST', { email: email.trim(), password, rememberMe });
+    markSignedIn(true);
+    window.location.href = homeFor(result.user.role);
+  }
+
+  async function run(event: React.FormEvent, action: () => Promise<void>) {
+    event.preventDefault();
     setLoading(true);
     setError(null);
+    setNotice(null);
     try {
-      const token = csrfToken ?? (await initCsrfToken());
-      if (!token) {
-        setError('Could not initialize secure session token. Refresh and try again.');
-        return;
-      }
-
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          [CSRF_HEADER]: token
-        },
-        body: JSON.stringify(login)
-      });
-      const body = await res.json();
-      if (!body.ok) {
-        setError(body.error?.message ?? 'Login failed');
-        return;
-      }
-      window.location.href = '/dealer';
+      await action();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Login failed');
+      setError(e instanceof Error ? e.message : 'That did not work. Try again.');
     } finally {
       setLoading(false);
     }
   }
 
-  async function submitRegister() {
-    if (!register.firstName.trim() || !register.lastName.trim() || !register.organizationName.trim() || !register.email.trim()) {
-      setError('Fill in your first name, last name, organization and email.');
-      return;
-    }
-    if (register.password.length < 12) {
-      setError('Your password is too short. Use at least 12 characters.');
-      return;
-    }
-    setLoading(true);
-    setError(null);
+  const submitLogin = (event: React.FormEvent) => run(event, async () => {
+    if (!login.email.trim() || !login.password) throw new Error('Type your email and password.');
+    await signIn(login.email, login.password, login.rememberMe);
+  });
+
+  const submitRegister = (event: React.FormEvent) => run(event, async () => {
+    if (!register.firstName.trim() || !register.lastName.trim() || !register.organizationName.trim() || !register.email.trim()) throw new Error('Fill in your first name, last name, organization and email.');
+    if (register.password.length < 12) throw new Error('Your password is too short. Use at least 12 characters.');
     try {
-      const token = csrfToken ?? (await initCsrfToken());
-      if (!token) {
-        setError('Could not initialize secure session token. Refresh and try again.');
-        return;
-      }
-
-      const res = await fetch('/api/auth/register', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          [CSRF_HEADER]: token
-        },
-        body: JSON.stringify(register)
-      });
-      const body = await res.json();
-      if (!body.ok) {
-        setError(body.error?.message ?? 'Registration failed');
-        return;
-      }
-
-      // Registering does not start a session, so sign in with the same details.
-      const signIn = await fetch('/api/auth/login', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', [CSRF_HEADER]: token },
-        body: JSON.stringify({ email: register.email, password: register.password, rememberMe: false })
-      });
-      if (!(await signIn.json()).ok) {
+      await apiSend('/api/auth/register', 'POST', { ...register, email: register.email.trim() });
+    } catch (e) {
+      if (e instanceof Error && /already registered/i.test(e.message)) {
+        setLogin({ ...login, email: register.email.trim() });
         setMode('login');
-        setError('Account created. Please sign in.');
-        return;
+        throw new Error('That email already has an account. Sign in, or tap Forgot password.');
       }
-      window.location.href = '/dealer';
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Registration failed');
-    } finally {
-      setLoading(false);
+      throw e;
     }
-  }
+    await signIn(register.email, register.password, true);
+  });
+
+  const submitForgot = (event: React.FormEvent) => run(event, async () => {
+    if (!login.email.trim()) throw new Error('Type the email you registered with.');
+    await apiSend('/api/auth/password-reset/request', 'POST', { email: login.email.trim() });
+    setNotice('If that email has an account, a reset link is ready. Emails are not turned on yet, so ask the site owner for the link. It works for 1 hour.');
+  });
+
+  const tab = (id: Mode, label: string) => <button type="button" className={`min-h-11 flex-1 rounded-md px-3 py-2 text-sm font-semibold ${mode === id ? 'bg-white shadow-sm' : ''}`} onClick={() => open(id)}>{label}</button>;
 
   return (
     <main className="min-h-screen bg-background px-4 py-8">
       <div className="mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="rounded-3xl border border-border bg-white p-8 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">DealerOS AI</p>
-          <h1 className="mt-4 text-4xl font-bold leading-tight">Production Dealer Dashboard</h1>
-          <p className="mt-4 max-w-xl text-neutral-600">
-            Acquire, value, and sell faster with live inventory management, VIN intelligence, CRM workflows, deal pipeline automation, and multichannel marketplace operations.
-          </p>
+        <section className="order-2 rounded-3xl border border-border bg-white p-6 shadow-sm sm:p-8 lg:order-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-primary">DealerOS</p>
+          <h1 className="mt-4 text-3xl font-bold leading-tight sm:text-4xl">Know your real profit on every car</h1>
+          <p className="mt-4 max-w-xl text-neutral-600">Track what each car cost you, write deals, take loan payments and see your profit, all from your phone.</p>
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            {['Inventory Control', 'VIN Decoder + AI', 'Customer CRM', 'Deal Pipeline', 'Auction Integrations', 'Analytics + Alerts'].map((item) => (
+            {['Inventory and costs', 'Deals and sales tax', 'Customers and follow-ups', 'Buy here, pay here loans', 'Service and parts', 'Profit and reports'].map((item) => (
               <div key={item} className="rounded-xl border border-border bg-neutral-50 px-3 py-2 text-sm font-medium text-neutral-700">{item}</div>
             ))}
           </div>
         </section>
 
-        <Card className="p-6">
-          <div className="mb-5 flex gap-2 rounded-lg bg-neutral-100 p-1">
-            <button className={`flex-1 rounded-md px-3 py-2 text-sm font-semibold ${mode === 'login' ? 'bg-white shadow-sm' : ''}`} onClick={() => setMode('login')}>Login</button>
-            <button className={`flex-1 rounded-md px-3 py-2 text-sm font-semibold ${mode === 'register' ? 'bg-white shadow-sm' : ''}`} onClick={() => setMode('register')}>Register</button>
-          </div>
+        <Card className="order-1 p-6 lg:order-2">
+          <div className="mb-5 flex gap-2 rounded-lg bg-neutral-100 p-1">{tab('login', 'Login')}{tab('register', 'Register')}</div>
 
           {mode === 'login' ? (
-            <div className="grid gap-3">
-              <input type="hidden" name="csrfToken" value={csrfToken ?? ''} readOnly />
-              <Input placeholder="Email" type="email" value={login.email} onChange={(e) => setLogin({ ...login, email: e.target.value })} />
-              <Input placeholder="Password" type="password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} />
-              <Button disabled={loading} onClick={submitLogin}>{loading ? 'Signing in...' : 'Sign in'}</Button>
-            </div>
+            <form onSubmit={submitLogin} noValidate className="grid gap-3">
+              <Input placeholder="Email" aria-label="Email" type="email" autoComplete="username" autoCapitalize="none" value={login.email} onChange={(e) => setLogin({ ...login, email: e.target.value })} />
+              <PasswordInput placeholder="Password" aria-label="Password" autoComplete="current-password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} />
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-primary" checked={login.rememberMe} onChange={(e) => setLogin({ ...login, rememberMe: e.target.checked })} />Keep me signed in for 30 days</label>
+              <Button type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign in'}</Button>
+              <button type="button" onClick={() => open('forgot')} className="min-h-11 text-sm font-semibold text-primary underline">Forgot password?</button>
+            </form>
+          ) : mode === 'forgot' ? (
+            <form onSubmit={submitForgot} noValidate className="grid gap-3">
+              <h2 className="text-lg font-semibold">Reset your password</h2>
+              <Input placeholder="Email" aria-label="Email" type="email" autoComplete="username" autoCapitalize="none" value={login.email} onChange={(e) => setLogin({ ...login, email: e.target.value })} />
+              <Button type="submit" disabled={loading}>{loading ? 'Working...' : 'Make a reset link'}</Button>
+              <button type="button" onClick={() => open('login')} className="min-h-11 text-sm font-semibold text-primary underline">Back to sign in</button>
+            </form>
           ) : (
-            <div className="grid gap-3">
-              <input type="hidden" name="csrfToken" value={csrfToken ?? ''} readOnly />
-              <Input placeholder="First name" value={register.firstName} onChange={(e) => setRegister({ ...register, firstName: e.target.value })} />
-              <Input placeholder="Last name" value={register.lastName} onChange={(e) => setRegister({ ...register, lastName: e.target.value })} />
-              <Input placeholder="Organization" value={register.organizationName} onChange={(e) => setRegister({ ...register, organizationName: e.target.value })} />
-              <Input placeholder="Email" type="email" value={register.email} onChange={(e) => setRegister({ ...register, email: e.target.value })} />
-              <Input placeholder="Password" type="password" autoComplete="new-password" aria-describedby="password-rules" value={register.password} onChange={(e) => setRegister({ ...register, password: e.target.value })} />
+            <form onSubmit={submitRegister} noValidate className="grid gap-3">
+              <Input placeholder="First name" aria-label="First name" autoComplete="given-name" value={register.firstName} onChange={(e) => setRegister({ ...register, firstName: e.target.value })} />
+              <Input placeholder="Last name" aria-label="Last name" autoComplete="family-name" value={register.lastName} onChange={(e) => setRegister({ ...register, lastName: e.target.value })} />
+              <Input placeholder="Organization" aria-label="Organization" autoComplete="organization" value={register.organizationName} onChange={(e) => setRegister({ ...register, organizationName: e.target.value })} />
+              <Input placeholder="Email" aria-label="Email" type="email" autoComplete="username" autoCapitalize="none" value={register.email} onChange={(e) => setRegister({ ...register, email: e.target.value })} />
+              <PasswordInput placeholder="Password" aria-label="Password" autoComplete="new-password" aria-describedby="password-rules" value={register.password} onChange={(e) => setRegister({ ...register, password: e.target.value })} />
               <p id="password-rules" className={`text-sm ${register.password.length >= 12 ? 'text-emerald-700' : 'text-neutral-600'}`}>
                 {register.password.length >= 12
                   ? 'Good length. It must not contain the first part of your email.'
                   : `Use at least 12 characters${register.password.length ? ` (${12 - register.password.length} more to go)` : ''}. Do not use the first part of your email.`}
               </p>
-              <Button disabled={loading} onClick={submitRegister}>{loading ? 'Creating account...' : 'Create account'}</Button>
-            </div>
+              <Button type="submit" disabled={loading}>{loading ? 'Creating account...' : 'Create account'}</Button>
+            </form>
           )}
 
-          {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+          {error ? <p role="alert" className="mt-3 text-sm text-red-700">{error}</p> : null}
+          {notice ? <p role="status" className="mt-3 text-sm text-neutral-700">{notice}</p> : null}
         </Card>
       </div>
     </main>

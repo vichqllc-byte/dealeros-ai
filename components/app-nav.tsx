@@ -1,8 +1,8 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
-import { apiSend } from '@/lib/client/api';
+import { useEffect, useState } from 'react';
+import { apiSend, markSignedIn, renewSignIn, signedInAt } from '@/lib/client/api';
 import { cn } from '@/lib/utils';
 
 const LINKS: Array<{ href: string; label: string; roles: string[] }> = [
@@ -18,9 +18,22 @@ export function AppNav({ role }: { role: string }) {
   const pathname = usePathname();
   const [error, setError] = useState<string | null>(null);
 
+  // Keep the dealer signed in while the page is open or when they come back to it.
+  useEffect(() => {
+    const TEN_MINUTES = 10 * 60 * 1000;
+    const check = () => {
+      if (document.visibilityState === 'visible' && Date.now() - (signedInAt() ?? 0) > TEN_MINUTES) void renewSignIn().catch(() => false);
+    };
+    check();
+    const timer = setInterval(check, 60_000);
+    document.addEventListener('visibilitychange', check);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check); };
+  }, []);
+
   async function logout() {
     try {
       await apiSend('/api/auth/logout', 'POST');
+      markSignedIn(false);
       window.location.href = '/';
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not log out');
